@@ -5,8 +5,8 @@ import { useTheme } from 'vuetify'
 import type { Session } from '@gomnium/vue'
 import { ApiError, messageOf, createClient, GomniumLayout, GomniumLogin, GomniumLanguageMenu, GomniumAccountMenu, useTranslate, useApplicationHost } from '@gomnium/vue'
 import { installed } from './plugins/index.js'
-import deskDay from '../docs/assets/images/architects-desk-light.png'
-import deskNight from '../docs/assets/images/architects-desk-dark.png'
+import deskDay from './assets/desk/architects-desk-light.png'
+import deskNight from './assets/desk/architects-desk-dark.png'
 const theme = useTheme()
 const themeOptions = [
   { value: 'system' },
@@ -206,10 +206,10 @@ body { margin:0; font-family: Inter, system-ui, sans-serif; }
 .login-desk { position:relative; width:100%; max-width:64rem; margin-top:.35rem; aspect-ratio:3/2; }
 .architect-login .login-desk img { display:block; width:100%; height:100%; object-fit:contain; }
 .login-monitor { position:absolute; left:81.9%; top:11.35%; width:6.5%; height:8.8%;
-  background:url('../docs/assets/images/crt-smile.png') center/100% 100%;
+  background:url('./assets/desk/crt-smile.png') center/100% 100%;
   clip-path:polygon(9% 0,95% 12%,100% 18%,91% 97%,84% 100%,0 84%,0 77%); }
 /* Sample the painted moon from the same 3:2 artwork as the desk. */
-.login-shell.v-theme--dark .login-desk { --night-art:url('../docs/assets/images/architects-desk-dark.png'); }
+.login-shell.v-theme--dark .login-desk { --night-art:url('./assets/desk/architects-desk-dark.png'); }
 .login-shell.v-theme--dark .login-desk::before {
   content:"";
   position:absolute;

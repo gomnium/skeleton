@@ -22,7 +22,6 @@ RUN npm ci && npm run build:lib
 WORKDIR /src/skeleton/frontend
 COPY --from=sources /src/skeleton/extensions/monitor/frontend /src/skeleton/extensions/monitor/frontend
 COPY --from=sources /src/gomnium/locale/client /src/gomnium/locale/client
-COPY docs/assets/images ../docs/assets/images
 COPY frontend ./
 COPY public ../public
 COPY --from=backend /src/skeleton/public/assets/locales ../public/assets/locales

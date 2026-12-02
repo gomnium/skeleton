@@ -36,8 +36,3 @@ dist/
 /frontend/test-results/
 /frontend/playwright-report/
 /public/assets/locales/.gomnium-locale.lock
-
-/site/
-/.zensical-ci-*.toml
-
-/.pages-cache/
