@@ -59,6 +59,11 @@ jobs:
           git rev-parse HEAD > internal/reports/skeleton.sha
           git -C ../gomnium rev-parse HEAD > internal/reports/framework.sha
           bash internal/scripts/ci-run.sh "$CHECK" make "$CHECK"
+      - uses: gomnium/Gomnium/.github/actions/go-coverage@main
+        if: matrix.check == 'coverage'
+        with:
+          directory: skeleton
+          profile: internal/reports/coverage/unit.cover
       - uses: actions/upload-artifact@v4
         if: always()
         with:

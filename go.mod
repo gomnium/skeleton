@@ -11,7 +11,7 @@ require (
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.11.0
 	github.com/testcontainers/testcontainers-go v0.44.0
-	github.com/gomnium/plugin-monitor v0.0.0-20261202112814-f91dbad6c384
+	github.com/gomnium/plugin-monitor v0.0.0-20261202114701-ce6d55be7157
 )
 
 require (

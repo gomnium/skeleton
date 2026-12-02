@@ -39,13 +39,13 @@ flowchart TD
 
 ## Package ownership and updates
 
-The [Monitor plugin](https://github.com/gomnium/plugin-monitor) ships the Settings application. Its Go backend, catalogs, Vue views and tests share one revision pinned by the `extensions/monitor` submodule. Run `make deps` after checkout. To upgrade, check out the desired plugin release in the submodule, update `MONITOR_REVISION` in `internal/tooling/framework-revision.env` to the same SHA, commit the new submodule pointer, and run the skeleton pipeline. Hosts import its `backend` Go package and `@gomnium/monitor-vue` adapter. Directory and Projects are
+The [Monitor plugin](https://github.com/gomnium/plugin-monitor) ships the Settings application. Its Go backend, catalogs, Vue views and tests share one revision pinned by the `extensions/monitor` submodule. Run `make deps` after checkout. To upgrade, check out the desired plugin release in the submodule, update `MONITOR_REVISION` in `internal/tooling/framework-revision.env` to the same SHA, commit the new submodule pointer, and run the skeleton pipeline. Hosts import its `backend` Go package and `@gomnium/plugin-monitor-vue` adapter. Directory and Projects are
 examples owned by the skeleton. Their Go adapters live in
 `plugins/<id>/backend/` and their Vue adapters in `frontend/plugins/<id>/`.
 The employee form owns its authorized project lookup even when the separate
 Projects application is disabled.
 
-Applications can contribute live health checks to **Settings → Dashboard → Attention needed**. Register a `monitor.AttentionCheck` with the Go plugin and publish its message key. See [Contribute to Attention needed](https://github.com/gomnium/plugin-monitor/blob/f91dbad6c3846fa2b923826caab94698d1452fd39b7eab386fe202eb07a28dab/README.md#contribute-to-attention-needed) for a personal library sync example.
+Applications can contribute live health checks to **Settings → Dashboard → Attention needed**. Register a `monitor.AttentionCheck` with the Go plugin and publish its message key. See [Contribute to Attention needed](https://github.com/gomnium/plugin-monitor/blob/ce6d55be7157a5b4af03ab43d385e4a3ca6ae442639c03c0aa2b94d17c474fea/README.md#contribute-to-attention-needed) for a personal library sync example.
 
 A separately released plugin can put `backend/` and `frontend/vue/` under one
 repository and publish both under the same release tag. Pin the Go module and npm
