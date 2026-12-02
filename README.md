@@ -5,13 +5,13 @@
 A reference application consuming Gomnium's **public** Auth, RBAC, Controller,
 Grid, ORM/Ent, Database, Router, Migration and Server APIs. One Go server serves the Vue 3 and Vuetify 4 TypeScript directory app and PostgreSQL APIs.
 Directory, Projects and Settings each contribute an application to the left rail.
-The Go configuration selects and orders the installed plugins. See [Application plugins](PLUGINS.md) for the architecture, a Settings-only configuration and instructions for adding another application.
+The Go configuration selects and orders the installed plugins. See [Application plugins](docs/public/plugins.md) for the architecture, a Settings-only configuration and instructions for adding another application.
 
-The [documentation homepage](docs/index.md) introduces the starter, its guides and the application architecture.
+The [documentation homepage](docs/public/index.md) introduces the starter, its guides and the application architecture.
 
 ## Run with Docker
 
-From a fresh clone, run `docker compose up --build -d --wait app` and open http://127.0.0.1:8080. Docker builds the Go server and Vue frontend, starts PostgreSQL and applies migrations. The [Compose guide](CI_CD.md) covers demo logins, persistent data and deploying a tagged checkout from private GitLab.
+From a fresh clone, run `docker compose up --build -d --wait app` and open http://127.0.0.1:8080. Docker builds the Go server and Vue frontend, starts PostgreSQL and applies migrations. The [Compose guide](docs/public/development/build-and-deploy.md) covers demo logins, persistent data and deploying a tagged checkout from private GitLab.
 
 ## Run on macOS
 
@@ -64,8 +64,8 @@ Phase 2 hardening is implemented. Verification statements below describe the
 2026-11-02 baseline, not a fresh certification of this cleaned source export.
 Rerun all checks against the matching sibling framework before adoption; actual
 browser verification remains outstanding.
-See [VERIFICATION.md](VERIFICATION.md) for dated evidence and
-[FRAMEWORK_ISSUES.md](FRAMEWORK_ISSUES.md) for F1/F2/F3 and remaining limits.
+See [verification record](docs/internal/reviews/verification-2026-11-02.md) for dated evidence and
+[framework issue register](docs/internal/reviews/framework-issues.md) for F1/F2/F3 and remaining limits.
 
 ## Initialize an isolated development database
 
@@ -370,12 +370,12 @@ checks reload/process behavior and public hosting; it is not a persistence test.
 
 ## Public framework references and Phase 3
 
-- [Auth](../gomnium/auth/README.md), [Local](../gomnium/auth/local/README.md),
-  [SCS](../gomnium/auth/session/postgres/README.md), [RBAC administration](../gomnium/auth/rbac/administration.md).
-- [Grid](../gomnium/grid/README.md), [field authorization](../gomnium/grid/policy.go),
-  [Controller](../gomnium/controller/README.md), [ORM](../gomnium/orm/README.md).
-- [Router](../gomnium/router/README.md), [Database migrations](../gomnium/database/migrations.md),
-  [Server](../gomnium/server/README.md).
+- [Auth](https://github.com/gomnium/gomnium/blob/main/auth/README.md), [Local](https://github.com/gomnium/gomnium/blob/main/auth/local/README.md),
+  [SCS](https://github.com/gomnium/gomnium/blob/main/auth/session/postgres/README.md), [RBAC administration](https://github.com/gomnium/gomnium/blob/main/auth/rbac/README.md#administration-and-bootstrap).
+- [Grid](https://github.com/gomnium/gomnium/blob/main/grid/README.md), [field authorization](https://github.com/gomnium/gomnium/blob/main/grid/policy.go),
+  [Controller](https://github.com/gomnium/gomnium/blob/main/controller/README.md), [ORM](https://github.com/gomnium/gomnium/blob/main/orm/README.md).
+- [Router](https://github.com/gomnium/gomnium/blob/main/router/README.md), [Database migrations](https://github.com/gomnium/gomnium/blob/main/database/README.md#atlas-versioned-migrations),
+  [Server](https://github.com/gomnium/gomnium/blob/main/server/README.md).
 
 No Gomnium source/public API changed in Phase 2. Existing module documentation
 already describes the consumed contracts; the sibling checkout is read-only here.
@@ -384,7 +384,7 @@ prior PostgreSQL race run passed (tests 44.567s). The changed
 baseline still needs its updated tagged suite executed by trusted dev/CI; the
 current local validation did not execute PostgreSQL. HTTP acceptance over real
 sockets passes with test storage; real browser verification remains outstanding.
-See [VERIFICATION.md](VERIFICATION.md) for dated results and exact limits. Phase 3
+See [verification record](docs/internal/reviews/verification-2026-11-02.md) for dated results and exact limits. Phase 3
 should first close those gates, then add tenant/record scopes, explicit operational cleanup/auditing, and purposeful
 Locale/Cache/Mailer/Scheduler integration. A future UI generator remains separate.
 
@@ -394,4 +394,4 @@ Air is a separate GPL-3.0 development executable, never a production Go import.
 
 ## Local verification and GitHub Actions
 
-Run `make verify`, `make coverage` and `make integration` with the sibling framework checkout. Integration tests require Docker and start disposable PostgreSQL instances. GitHub Actions also builds and tests the Vue interface and smoke-tests the packaged application. See [CI and deployment](CI_CD.md) for the workflow, artifacts and private deployment instructions.
+Run `make verify`, `make coverage` and `make integration` with the sibling framework checkout. Integration tests require Docker and start disposable PostgreSQL instances. GitHub Actions also builds and tests the Vue interface and smoke-tests the packaged application. See [CI and deployment](docs/public/development/build-and-deploy.md) for the workflow, artifacts and private deployment instructions.

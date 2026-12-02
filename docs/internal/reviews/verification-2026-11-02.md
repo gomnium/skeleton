@@ -1,7 +1,7 @@
 > Historical evidence, recorded 2026-11-02. Not rerun during the 2026-11-15
 > cleanup. Temporary paths, staged patches, reports and optional AI review
 > commands below describe the original environment; those artifacts are not
-> supplied in this cleaned archive. Use README.md and CI_CD.md for current steps.
+> supplied in this cleaned archive. Use the [README](../../../README.md) and [build and deployment guide](../../public/development/build-and-deploy.md) for current steps.
 > No current Go, PostgreSQL, browser or GitLab pipeline pass is claimed.
 
 # Phase 2 hardening verification — 2026-11-02
@@ -162,7 +162,7 @@ Infrastructure acceptance remains pending application of the staged framework
 patch, publication/pinning of the reviewed framework SHA, runner/image configuration,
 and actual GitLab pipelines including PostgreSQL. This environment cannot provide
 those checks. No Phase 3 work, commits, pushes or GitLab setting changes occurred.
-See [CI/CD documentation](CI_CD.md) for the handoff and manual settings.
+See [CI/CD documentation](../../public/development/build-and-deploy.md) for the handoff and manual settings.
 
 ## Final CI/tooling results and handoff
 

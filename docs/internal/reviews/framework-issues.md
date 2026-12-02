@@ -81,7 +81,7 @@ valid finalized bindings. No framework extension is necessary.
 
 Evidence recorded 2026-11-02: the user reports PASS for the full Skeleton/Security/
 integration race command and five repeated `TestPhase2PostgresAuthRBACAndCRUD`
-runs (`201.862s`). See [VERIFICATION.md](VERIFICATION.md) for exact commands and
+runs (`201.862s`). See [verification record](verification-2026-11-02.md) for exact commands and
 provenance. The separate original execution timestamp was not supplied.
 
 | Contract | Implementation and regression evidence | Status |
@@ -111,4 +111,4 @@ acceptance uses test storage. **Actual browser acceptance remains outstanding.**
 CI tooling is retained. The historical framework patch and sibling source are
 not included in this export; their application cannot be verified here. The current owner-requested workflow resolves latest framework main once per
 pipeline and uses ai-docker; the owner must configure job-token access, preview
-settings and branch protections, and verify real pipelines. See [CI/CD handoff](CI_CD.md).
+settings and branch protections, and verify real pipelines. See [CI/CD handoff](../../public/development/build-and-deploy.md).

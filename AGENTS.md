@@ -2,7 +2,10 @@
 
 This is the Phase 2 reference application. Do not implement Phase 3 generators,
 automatic CRUD, new persistence engines or alternate authorization mechanisms.
-Read README.md, FRAMEWORK_ISSUES.md, VERIFICATION.md and CI_CD.md before changes.
+Before changes, read the [README](README.md), both reviews listed in the
+[maintainer records](docs/internal/README.md), and the
+[build and deployment guide](docs/public/development/build-and-deploy.md).
+Put published guides in `docs/public/` and maintainer reviews in `docs/internal/reviews/`.
 Respect the public framework contracts and architecture in ../gomnium/AGENTS.md.
 Explicit current user instructions take precedence over historical scope notes.
 
