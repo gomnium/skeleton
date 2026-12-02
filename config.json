@@ -1,0 +1,43 @@
+{
+  "app": {"name": "Gomnium Skeleton", "version": "0.1.0", "environment": "development"},
+  "logging": {"level": "info", "format": "text"},
+  "server": {
+    "host": "127.0.0.1", "port": 8080,
+    "init_timeout": "10s", "shutdown_timeout": "3s",
+    "banner": {
+      "enabled": true, "style": "plain", "color": "auto", "show_components": true,
+      "logo": {"file": "public/logo.txt", "color": "gradient"},
+      "subtitle": "A foundation for your next application"
+    }
+  },
+  "http": {
+    "read_header_timeout": "5s", "read_timeout": "15s", "write_timeout": "15s",
+    "idle_timeout": "60s", "max_header_bytes": 1048576,
+    "static": [
+      {"path": "/", "file": "public/index.html"},
+      {"path": "/index.html", "file": "public/index.html"},
+      {"path": "/assets/", "directory": "public/assets", "cache_control": "no-cache"}
+    ],
+    "spa": {"enabled": true, "directory": "public", "index": "index.html", "prefix": "/", "exclude_prefixes": ["/health", "/private"]},
+    "health": {"enabled": true, "live_path": "/health/live", "ready_path": "/health/ready", "timeout": "2s"}
+  },
+  "plugins": ["directory", "projects", "settings"],
+  "grid": {"page_size": 10},
+  "database": {
+    "default": "main",
+    "connections": {
+      "main": {
+        "provider": "postgres",
+        "options": {
+          "url": "postgres://localhost/gomnium_skeleton?sslmode=disable",
+          "max_open_conns": 10, "max_idle_conns": 2,
+          "conn_max_lifetime": "30m", "conn_max_idle_time": "5m",
+          "connect_timeout": "3s", "statement_timeout": "10s", "application_name": "gomnium-skeleton"
+        }
+      }
+    }
+  },
+  "cache": {"default": "main", "providers": {"main": {"provider": "memory", "options": {"gc_interval": "5m"}}}},
+  "scheduler": {"enabled": true, "database_check_interval": "1m"},
+  "mailer": {"enabled": false}
+}

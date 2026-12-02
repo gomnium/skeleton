@@ -1,0 +1,3 @@
+[submodule "extensions/monitor"]
+	path = extensions/monitor
+	url = https://github.com/gomnium/plugin-monitor.git

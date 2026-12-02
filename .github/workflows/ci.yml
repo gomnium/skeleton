@@ -1,0 +1,97 @@
+name: Skeleton CI
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  framework:
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.resolve.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - id: resolve
+        run: bash internal/scripts/resolve-framework.sh
+
+  backend:
+    name: ${{ matrix.check }}
+    needs: framework
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [verify, coverage, integration]
+    env:
+      GOWORK: 'off'
+      GOTOOLCHAIN: local
+      CGO_ENABLED: '1'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: skeleton
+          submodules: true
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: gomnium/gomnium
+          ref: ${{ needs.framework.outputs.sha }}
+          path: gomnium
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.27.4'
+          cache-dependency-path: skeleton/go.sum
+      - name: Run checks
+        working-directory: skeleton
+        env:
+          CHECK: ${{ matrix.check }}
+        run: |
+          mkdir -p internal/reports
+          git rev-parse HEAD > internal/reports/skeleton.sha
+          git -C ../gomnium rev-parse HEAD > internal/reports/framework.sha
+          bash internal/scripts/ci-run.sh "$CHECK" make "$CHECK"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: skeleton-${{ matrix.check }}
+          path: skeleton/internal/reports/
+          retention-days: 14
+
+  package:
+    needs: [framework, backend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      FRAMEWORK_COMMIT: ${{ needs.framework.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build the frontend and run unit and Chromium tests
+        run: docker build --build-arg FRAMEWORK_COMMIT --target browser-tests .
+      - name: Build and start the application
+        run: |
+          docker compose build app
+          docker compose up -d --wait --wait-timeout 180 app
+          curl --fail --silent --show-error http://127.0.0.1:8080/health/ready
+          curl --fail --silent --show-error http://127.0.0.1:8080/assets/directory/main.js -o /dev/null
+      - name: Package the verified image
+        run: docker save gomnium-skeleton:local | gzip > skeleton-linux-amd64.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: skeleton-linux-amd64
+          path: skeleton-linux-amd64.tar.gz
+          retention-days: 14
+      - if: failure()
+        run: docker compose logs --no-color
+      - if: always()
+        run: docker compose down --volumes

@@ -1,0 +1,97 @@
+[project]
+copyright = '<strong>Made with care by the Gomnium team</strong> · Docs powered by <a href="https://zensical.org/">Zensical</a>'
+site_name = "Gomnium Skeleton"
+site_description = "Start with an app. Make it yours. A Go backend, a Vue interface, and the essentials already connected."
+repo_url = "https://gitlab.infra.lab.willdoitlater.com/gomnium/skeleton"
+repo_name = "GitLab"
+edit_uri = "-/edit/main/docs/"
+docs_dir = "docs"
+site_dir = "site"
+use_directory_urls = true
+extra_css = ["assets/stylesheets/landing.css"]
+nav = [
+  { "Home" = "index.md" },
+  { "Getting started" = "getting-started.md" },
+  { "Architecture" = "architecture.md" },
+  { "Contributing" = "development/documentation.md" },
+]
+
+[project.theme]
+variant = "classic"
+custom_dir = "overrides"
+language = "en"
+font = false
+favicon = "assets/favicon.svg"
+features = [
+  "content.action.edit",
+  "content.code.copy",
+  "navigation.sections",
+  "navigation.top",
+  "search.highlight",
+  "search.suggest",
+]
+
+[project.theme.icon]
+repo = "fontawesome/brands/gitlab"
+edit = "material/pencil-outline"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme)"
+toggle.icon = "lucide/sun-moon"
+toggle.name = "Use day theme"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+primary = "custom"
+accent = "custom"
+toggle.icon = "lucide/sun"
+toggle.name = "Use night theme"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+primary = "custom"
+accent = "custom"
+toggle.icon = "lucide/moon"
+toggle.name = "Use system theme"
+
+[project.extra]
+generator = false
+
+[project.extra.landing]
+header_name = "Skeleton"
+guide = "getting-started/"
+art_light = "assets/images/architects-desk-light.png"
+art_dark = "assets/images/architects-desk-dark.png"
+
+[project.markdown_extensions.admonition]
+[project.markdown_extensions.attr_list]
+[project.markdown_extensions.md_in_html]
+[project.markdown_extensions.pymdownx.superfences]
+[project.markdown_extensions.toc]
+permalink = true
+
+[[project.extra.products]]
+id = "gomnium"
+name = "Gomnium"
+icon = "cassette-tape"
+guide = "https://gitlabpages.infra.lab.willdoitlater.com/gomnium/gomnium/"
+repo = "https://gitlab.infra.lab.willdoitlater.com/gomnium/gomnium"
+feed = "../gomnium/version.json"
+
+[[project.extra.products]]
+id = "gomlin"
+name = "Gomlin"
+icon = "square-terminal"
+guide = "https://gitlabpages.infra.lab.willdoitlater.com/gomnium/gomlin/"
+repo = "https://gitlab.infra.lab.willdoitlater.com/gomnium/gomlin"
+feed = "../gomlin/version.json"
+
+[[project.extra.products]]
+id = "skeleton"
+name = "Skeleton"
+icon = "panels-top-left"
+guide = "getting-started/"
+repo = "https://gitlab.infra.lab.willdoitlater.com/gomnium/skeleton"
+feed = "./version.json"

@@ -1,0 +1,247 @@
+{
+  "columns": [
+    "first_name",
+    "last_name",
+    "email",
+    "birth_date",
+    "status",
+    "skills",
+    "department_id"
+  ],
+  "version": "1",
+  "gridId": "employees",
+  "schemaVersion": "56fd8abcbbdd5974b99c40bc1f8b1d5bb5c173e5e67a7ac155eed977ba23b77c",
+  "rows": [
+    {
+      "key": "g1:[[\"integer\",\"1\"]]",
+      "values": {
+        "birth_date": "1990-01-02",
+        "department_id": 1,
+        "email": "e1@example.test",
+        "first_name": "Anna",
+        "last_name": "Bauer",
+        "skills": [
+          "go",
+          "sql"
+        ],
+        "status": "active"
+      },
+      "actions": {
+        "details": {
+          "enabled": true
+        }
+      }
+    },
+    {
+      "key": "g1:[[\"integer\",\"2\"]]",
+      "values": {
+        "birth_date": "1990-01-02",
+        "department_id": 1,
+        "email": "e2@example.test",
+        "first_name": "Anna",
+        "last_name": "Bauer",
+        "skills": [
+          "go",
+          "sql"
+        ],
+        "status": "active"
+      },
+      "actions": {
+        "details": {
+          "enabled": true
+        }
+      }
+    },
+    {
+      "key": "g1:[[\"integer\",\"3\"]]",
+      "values": {
+        "birth_date": "1990-01-02",
+        "department_id": 1,
+        "email": "e3@example.test",
+        "first_name": "Anna",
+        "last_name": "Bauer",
+        "skills": [
+          "go",
+          "sql"
+        ],
+        "status": "active"
+      },
+      "actions": {
+        "details": {
+          "enabled": true
+        }
+      }
+    },
+    {
+      "key": "g1:[[\"integer\",\"4\"]]",
+      "values": {
+        "birth_date": "1990-01-02",
+        "department_id": 1,
+        "email": "e4@example.test",
+        "first_name": "Anna",
+        "last_name": "Bauer",
+        "skills": [
+          "go",
+          "sql"
+        ],
+        "status": "active"
+      },
+      "actions": {
+        "details": {
+          "enabled": true
+        }
+      }
+    },
+    {
+      "key": "g1:[[\"integer\",\"5\"]]",
+      "values": {
+        "birth_date": "1990-01-02",
+        "department_id": 1,
+        "email": "e5@example.test",
+        "first_name": "Anna",
+        "last_name": "Bauer",
+        "skills": [
+          "go",
+          "sql"
+        ],
+        "status": "active"
+      },
+      "actions": {
+        "details": {
+          "enabled": true
+        }
+      }
+    },
+    {
+      "key": "g1:[[\"integer\",\"6\"]]",
+      "values": {
+        "birth_date": "1990-01-02",
+        "department_id": 1,
+        "email": "e6@example.test",
+        "first_name": "Anna",
+        "last_name": "Bauer",
+        "skills": [
+          "go",
+          "sql"
+        ],
+        "status": "active"
+      },
+      "actions": {
+        "details": {
+          "enabled": true
+        }
+      }
+    },
+    {
+      "key": "g1:[[\"integer\",\"7\"]]",
+      "values": {
+        "birth_date": "1990-01-02",
+        "department_id": 1,
+        "email": "e7@example.test",
+        "first_name": "Anna",
+        "last_name": "Bauer",
+        "skills": [
+          "go",
+          "sql"
+        ],
+        "status": "active"
+      },
+      "actions": {
+        "details": {
+          "enabled": true
+        }
+      }
+    },
+    {
+      "key": "g1:[[\"integer\",\"8\"]]",
+      "values": {
+        "birth_date": "1990-01-02",
+        "department_id": 1,
+        "email": "e8@example.test",
+        "first_name": "Anna",
+        "last_name": "Bauer",
+        "skills": [
+          "go",
+          "sql"
+        ],
+        "status": "active"
+      },
+      "actions": {
+        "details": {
+          "enabled": true
+        }
+      }
+    },
+    {
+      "key": "g1:[[\"integer\",\"9\"]]",
+      "values": {
+        "birth_date": "1990-01-02",
+        "department_id": 1,
+        "email": "e9@example.test",
+        "first_name": "Anna",
+        "last_name": "Bauer",
+        "skills": [
+          "go",
+          "sql"
+        ],
+        "status": "active"
+      },
+      "actions": {
+        "details": {
+          "enabled": true
+        }
+      }
+    },
+    {
+      "key": "g1:[[\"integer\",\"10\"]]",
+      "values": {
+        "birth_date": "1990-01-02",
+        "department_id": 1,
+        "email": "e10@example.test",
+        "first_name": "Anna",
+        "last_name": "Bauer",
+        "skills": [
+          "go",
+          "sql"
+        ],
+        "status": "active"
+      },
+      "actions": {
+        "details": {
+          "enabled": true
+        }
+      }
+    }
+  ],
+  "pagination": {
+    "page": 1,
+    "pageSize": 10,
+    "totalRows": 100,
+    "totalPages": 10,
+    "hasNext": true,
+    "hasPrevious": false
+  },
+  "applied": {
+    "page": 1,
+    "pageSize": 10,
+    "sort": [
+      {
+        "field": "last_name",
+        "direction": "asc"
+      },
+      {
+        "field": "first_name",
+        "direction": "asc"
+      }
+    ]
+  },
+  "actions": [
+    {
+      "id": "details",
+      "labelKey": "controllers.employees.actions.details",
+      "placement": "row",
+      "route": "employees.details",
+      "enabled": true
+    }
+  ]
+}

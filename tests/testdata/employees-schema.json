@@ -1,0 +1,463 @@
+{
+  "rowKey": true,
+  "version": "1",
+  "schemaVersion": "56fd8abcbbdd5974b99c40bc1f8b1d5bb5c173e5e67a7ac155eed977ba23b77c",
+  "grid": {
+    "id": "employees",
+    "title": "Employees",
+    "titleKey": "grids.employees.title",
+    "description": "Employee directory",
+    "descriptionKey": "grids.employees.description",
+    "showTitle": true,
+    "showDescription": true,
+    "rowSelection": false,
+    "rowActions": true,
+    "pagination": true,
+    "filtering": true,
+    "advancedFilter": true,
+    "quickSearch": true,
+    "pageSize": 10,
+    "allowedPageSizes": [
+      10,
+      25,
+      50,
+      100
+    ],
+    "maxPageSize": 100,
+    "count": true
+  },
+  "fields": [
+    {
+      "jsonType": "string",
+      "id": "first_name",
+      "type": "string",
+      "label": "First name",
+      "labelKey": "models.employee.fields.first_name.label",
+      "nullable": false,
+      "required": true,
+      "maxLength": 80,
+      "sortable": true,
+      "sortDirections": [
+        "asc",
+        "desc"
+      ],
+      "defaultSort": {
+        "direction": "asc",
+        "priority": 2
+      },
+      "filterable": true,
+      "filterOperators": [
+        "eq",
+        "ne",
+        "contains",
+        "containsFold",
+        "startsWith",
+        "endsWith",
+        "in"
+      ],
+      "searchable": true,
+      "visible": true,
+      "views": {
+        "table": true,
+        "detail": true,
+        "create": false,
+        "update": false,
+        "export": false
+      },
+      "position": 0
+    },
+    {
+      "jsonType": "number",
+      "id": "id",
+      "type": "integer",
+      "label": "Id",
+      "labelKey": "models.employee.fields.id.label",
+      "nullable": false,
+      "readOnly": true,
+      "primary": true,
+      "unique": true,
+      "sortable": false,
+      "filterable": false,
+      "visible": false,
+      "views": {
+        "table": false,
+        "detail": true,
+        "create": false,
+        "update": false,
+        "export": false
+      },
+      "position": 0
+    },
+    {
+      "jsonType": "string",
+      "id": "last_name",
+      "type": "string",
+      "label": "Last name",
+      "labelKey": "models.employee.fields.last_name.label",
+      "nullable": false,
+      "required": true,
+      "maxLength": 80,
+      "sortable": true,
+      "sortDirections": [
+        "asc",
+        "desc"
+      ],
+      "defaultSort": {
+        "direction": "asc",
+        "priority": 1
+      },
+      "filterable": true,
+      "filterOperators": [
+        "eq",
+        "ne",
+        "contains",
+        "containsFold",
+        "startsWith",
+        "endsWith",
+        "in"
+      ],
+      "searchable": true,
+      "visible": true,
+      "views": {
+        "table": true,
+        "detail": true,
+        "create": false,
+        "update": false,
+        "export": false
+      },
+      "position": 1
+    },
+    {
+      "jsonType": "string",
+      "id": "email",
+      "type": "string",
+      "label": "Email",
+      "labelKey": "models.employee.fields.email.label",
+      "nullable": false,
+      "required": true,
+      "unique": true,
+      "maxLength": 254,
+      "sortable": true,
+      "sortDirections": [
+        "asc",
+        "desc"
+      ],
+      "filterable": true,
+      "filterOperators": [
+        "eq",
+        "ne",
+        "contains",
+        "containsFold",
+        "startsWith",
+        "endsWith",
+        "in"
+      ],
+      "visible": true,
+      "views": {
+        "table": true,
+        "detail": true,
+        "create": false,
+        "update": false,
+        "export": false
+      },
+      "position": 2
+    },
+    {
+      "jsonType": "string",
+      "id": "birth_date",
+      "type": "date",
+      "label": "Birth date",
+      "labelKey": "models.employee.fields.birth_date.label",
+      "nullable": true,
+      "sortable": true,
+      "sortDirections": [
+        "asc",
+        "desc"
+      ],
+      "filterable": true,
+      "filterOperators": [
+        "eq",
+        "ne",
+        "before",
+        "after",
+        "between",
+        "in",
+        "isNull",
+        "isNotNull"
+      ],
+      "visible": true,
+      "views": {
+        "table": true,
+        "detail": true,
+        "create": false,
+        "update": false,
+        "export": false
+      },
+      "position": 3
+    },
+    {
+      "jsonType": "string",
+      "choices": [
+        {
+          "value": "active",
+          "labelKey": "models.employee.fields.status.values.active"
+        },
+        {
+          "value": "inactive",
+          "labelKey": "models.employee.fields.status.values.inactive"
+        },
+        {
+          "value": "archived",
+          "labelKey": "models.employee.fields.status.values.archived"
+        }
+      ],
+      "id": "status",
+      "type": "enum",
+      "label": "Status",
+      "labelKey": "models.employee.fields.status.label",
+      "nullable": false,
+      "default": "active",
+      "values": [
+        "active",
+        "inactive",
+        "archived"
+      ],
+      "sortable": true,
+      "sortDirections": [
+        "asc",
+        "desc"
+      ],
+      "filterable": true,
+      "filterOperators": [
+        "eq",
+        "ne",
+        "in"
+      ],
+      "visible": true,
+      "views": {
+        "table": true,
+        "detail": true,
+        "create": false,
+        "update": false,
+        "export": false
+      },
+      "position": 4
+    },
+    {
+      "jsonType": "array",
+      "choices": [
+        {
+          "value": "go",
+          "labelKey": "models.employee.fields.skills.values.go"
+        },
+        {
+          "value": "sql",
+          "labelKey": "models.employee.fields.skills.values.sql"
+        },
+        {
+          "value": "python",
+          "labelKey": "models.employee.fields.skills.values.python"
+        },
+        {
+          "value": "design",
+          "labelKey": "models.employee.fields.skills.values.design"
+        },
+        {
+          "value": "management",
+          "labelKey": "models.employee.fields.skills.values.management"
+        }
+      ],
+      "id": "skills",
+      "type": "set",
+      "label": "Skills",
+      "labelKey": "models.employee.fields.skills.label",
+      "nullable": false,
+      "default": [],
+      "values": [
+        "go",
+        "sql",
+        "python",
+        "design",
+        "management"
+      ],
+      "sortable": false,
+      "filterable": true,
+      "filterOperators": [
+        "containsAny",
+        "containsAll",
+        "isEmpty"
+      ],
+      "visible": true,
+      "views": {
+        "table": true,
+        "detail": true,
+        "create": false,
+        "update": false,
+        "export": false
+      },
+      "position": 5
+    },
+    {
+      "jsonType": "number",
+      "id": "department_id",
+      "type": "integer",
+      "label": "Department id",
+      "labelKey": "models.employee.fields.department_id.label",
+      "nullable": true,
+      "sortable": true,
+      "sortDirections": [
+        "asc",
+        "desc"
+      ],
+      "filterable": true,
+      "filterOperators": [
+        "eq",
+        "ne",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "between",
+        "in",
+        "isNull",
+        "isNotNull"
+      ],
+      "visible": true,
+      "views": {
+        "table": true,
+        "detail": true,
+        "create": false,
+        "update": false,
+        "export": false
+      },
+      "position": 6
+    },
+    {
+      "jsonType": "string",
+      "id": "created_at",
+      "type": "datetime",
+      "label": "Created at",
+      "labelKey": "models.employee.fields.created_at.label",
+      "nullable": false,
+      "readOnly": true,
+      "sortable": false,
+      "filterable": false,
+      "visible": false,
+      "views": {
+        "table": false,
+        "detail": true,
+        "create": false,
+        "update": false,
+        "export": false
+      },
+      "position": 8
+    },
+    {
+      "jsonType": "string",
+      "id": "updated_at",
+      "type": "datetime",
+      "label": "Updated at",
+      "labelKey": "models.employee.fields.updated_at.label",
+      "nullable": false,
+      "sortable": false,
+      "filterable": false,
+      "visible": false,
+      "views": {
+        "table": false,
+        "detail": true,
+        "create": false,
+        "update": false,
+        "export": false
+      },
+      "position": 9
+    },
+    {
+      "id": "department",
+      "type": "relation",
+      "label": "Department",
+      "labelKey": "models.employee.fields.department.label",
+      "nullable": true,
+      "readOnly": true,
+      "sortable": false,
+      "filterable": false,
+      "visible": false,
+      "views": {
+        "table": false,
+        "detail": true,
+        "create": false,
+        "update": false,
+        "export": false
+      },
+      "position": 11,
+      "relation": {
+        "kind": "belongsTo",
+        "target": "department",
+        "valueType": "integer",
+        "multiple": false,
+        "allowedFields": [
+          "id",
+          "name"
+        ],
+        "optionsRoute": "employees.department_options"
+      }
+    },
+    {
+      "id": "projects",
+      "type": "relation",
+      "label": "Projects",
+      "labelKey": "models.employee.fields.projects.label",
+      "nullable": false,
+      "readOnly": true,
+      "sortable": false,
+      "filterable": false,
+      "visible": false,
+      "views": {
+        "table": false,
+        "detail": true,
+        "create": false,
+        "update": false,
+        "export": false
+      },
+      "position": 12,
+      "relation": {
+        "kind": "manyToMany",
+        "target": "project",
+        "valueType": "integer",
+        "multiple": true,
+        "allowedFields": [
+          "id",
+          "name"
+        ],
+        "optionsRoute": "employees.project_options"
+      }
+    }
+  ],
+  "columns": [
+    "first_name",
+    "last_name",
+    "email",
+    "birth_date",
+    "status",
+    "skills",
+    "department_id"
+  ],
+  "defaultSort": [
+    {
+      "field": "last_name",
+      "direction": "asc"
+    },
+    {
+      "field": "first_name",
+      "direction": "asc"
+    }
+  ],
+  "actions": [
+    {
+      "id": "details",
+      "labelKey": "controllers.employees.actions.details",
+      "placement": "row",
+      "route": "employees.details",
+      "enabled": true
+    }
+  ]
+}

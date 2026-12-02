@@ -1,0 +1,27 @@
+{
+  "name": "@gomnium/skeleton-frontend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "vue-tsc --noEmit",
+    "build": "npm run typecheck && vite build",
+    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "test:browser": "playwright test"
+  },
+  "dependencies": {
+    "@gomnium/monitor-vue": "file:../extensions/monitor/frontend/vue",
+    "@gomnium/vue": "file:../../vue",
+    "vue": "3.5.46",
+    "vuetify": "4.3.5",
+    "@mdi/js": "7.4.47"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "@vitejs/plugin-vue": "^6.0.0",
+    "typescript": "~5.9.3",
+    "vite": "^7.3.0",
+    "vue-tsc": "^3.1.0",
+    "@playwright/test": "1.57.0"
+  }
+}

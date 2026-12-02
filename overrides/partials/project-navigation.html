@@ -1,0 +1,12 @@
+<nav class="project-rail" aria-label="Gomnium projects">
+  {% for item in config.extra.products %}
+  <a href="{{ item.guide | url }}" aria-label="{{ item.name }}" title="{{ item.name }}"{% if item.id == 'skeleton' %} aria-current="true"{% endif %}>
+    {% include ".icons/lucide/" ~ item.icon ~ ".svg" %}
+  </a>
+  {% endfor %}
+</nav>
+<div class="mobile-project-list">
+  <details><summary>Projects</summary>
+    {% for item in config.extra.products %}<a href="{{ item.guide | url }}">{{ item.name }}</a>{% endfor %}
+  </details>
+</div>
