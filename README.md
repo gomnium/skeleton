@@ -1,5 +1,7 @@
 # Gomnium Skeleton — Phase 2
 
+[![Go coverage](https://raw.githubusercontent.com/gomnium/Skeleton/coverage-badge/go-coverage.svg)](https://github.com/gomnium/Skeleton/actions/workflows/ci.yml)
+
 A reference application consuming Gomnium's **public** Auth, RBAC, Controller,
 Grid, ORM/Ent, Database, Router, Migration and Server APIs. One Go server serves the Vue 3 and Vuetify 4 TypeScript directory app and PostgreSQL APIs.
 Directory, Projects and Settings each contribute an application to the left rail.

@@ -22,6 +22,8 @@ jobs:
         run: bash internal/scripts/resolve-framework.sh
 
   backend:
+    outputs:
+      coverage: ${{ steps.go_coverage.outputs.percentage }}
     name: ${{ matrix.check }}
     needs: framework
     runs-on: ubuntu-latest
@@ -60,12 +62,13 @@ jobs:
           git -C ../gomnium rev-parse HEAD > internal/reports/framework.sha
           bash internal/scripts/ci-run.sh "$CHECK" make "$CHECK"
       - uses: gomnium/Gomnium/.github/actions/go-coverage@main
+        id: go_coverage
         if: matrix.check == 'coverage'
         with:
           directory: skeleton
           profile: internal/reports/coverage/unit.cover
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && matrix.check != 'coverage'
         with:
           name: skeleton-${{ matrix.check }}
           path: skeleton/internal/reports/
@@ -100,3 +103,12 @@ jobs:
         run: docker compose logs --no-color
       - if: always()
         run: docker compose down --volumes
+
+  coverage-badge:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.event_name != 'pull_request'
+    needs: backend
+    permissions:
+      contents: write
+    uses: gomnium/Gomnium/.github/workflows/coverage-badge.yml@main
+    with:
+      percentage: ${{ needs.backend.outputs.coverage }}
