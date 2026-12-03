@@ -60,11 +60,11 @@ func (r *Runtime) SeedDevelopment(ctx context.Context, db *sql.DB) error {
 		if err != nil {
 			return err
 		}
-		p, e := r.Service.Authenticate(ctx, r.Local, auth.Credentials{Identifier: login, Password: passwords[role]})
+		verified, e := r.Local.Verify(ctx, auth.Credentials{Identifier: login, Password: passwords[role]})
 		if e != nil {
 			return errors.New("development credentials do not match existing account")
 		}
-		if p.User().ID != user.ID {
+		if verified.Key != (auth.Key{Provider: "local", Issuer: "local", Subject: user.ID}) {
 			return auth.ErrCredentials
 		}
 		users[role] = user

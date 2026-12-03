@@ -23,7 +23,15 @@ export default defineConfig(({ command, isPreview }) => ({
     emptyOutDir: true, cssCodeSplit: false,
     rollupOptions: {
       input: fileURLToPath(new URL('./main.ts', import.meta.url)),
-      output: { entryFileNames: 'main.js', assetFileNames: '[name][extname]' }
+      output: {
+        entryFileNames: 'main.js',
+        assetFileNames: '[name][extname]',
+        manualChunks(id) {
+          if (/\/node_modules\/(?:@vue\/|vue\/)/.test(id)) return 'vue-runtime'
+          // Keep the language packs in main.ts independently loadable.
+          if (id.includes('/node_modules/vuetify/lib/') && !id.includes('/lib/locale/')) return 'vuetify'
+        }
+      }
     }
   },
   base: command === 'build' ? '/assets/directory/' : '/'

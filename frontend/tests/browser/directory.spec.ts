@@ -28,7 +28,7 @@ async function mockDirectory(page: Page, admin: boolean, includeProjects = false
     if (path === '/api/auth/login') { signedIn = true; return route.fulfill({ status: 204 }) }
     if (path === '/api/auth/logout') { signedIn = false; return route.fulfill({ status: 204 }) }
     if (!signedIn) return route.fulfill({ status: 401, json: { code: 'unauthenticated' } })
-    if (path === '/api/auth/me') return json({ user: { id: 'fixture' }, applications: ['directory', ...(includeProjects ? ['projects'] : []), ...(admin ? ['settings'] : [])].map(id => ({id, api: 1})), permissions: ['employees:read', ...(includeProjects ? ['departments:read', 'projects:read'] : []), ...(admin ? ['settings:read'] : [])] })
+    if (path === '/api/auth/me') return json({ user: { id: 'fixture' }, applications: ['directory', ...(includeProjects ? ['projects'] : []), ...(admin ? ['administration'] : [])].map(id => ({id, api: 1})), permissions: ['employees:read', ...(includeProjects ? ['departments:read', 'projects:read'] : []), ...(admin ? ['settings:read'] : [])] })
     if (path === '/api/grids/projects/schema') return json({ ...schema, grid: { ...schema.grid, id: 'projects', title: 'Projects', titleKey: 'grids.projects.title', rowActionsPosition: 'left' } })
     if (path === '/api/grids/projects/query') return json({ ...data, gridId: 'projects' })
     if (path.endsWith('/schema')) return json(schema)
@@ -49,56 +49,58 @@ async function mockDirectory(page: Page, admin: boolean, includeProjects = false
   await expect(page.getByRole('cell', { name: 'Anna', exact: true })).toBeVisible()
   return writes
 }
-test('login shows the desk beside the form and follows the browser theme', async ({ page }) => {
+test('login shows the Skeleton artwork beside the form and follows the browser theme', async ({ page }) => {
   await page.route('**/api/auth/me', route => route.fulfill({ status: 401, json: {} }))
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.emulateMedia({ colorScheme: 'light' })
   await page.goto('/')
-  const desk = page.locator('.login-desk img')
+  const artwork = page.locator('.login-panels img')
+  await expect(page.locator('.login-brand')).toHaveText('Gomnium Skeleton')
   const form = page.getByRole('button', { name: 'Sign in', exact: true })
-  await expect(desk).toHaveAttribute('src', /architects-desk-light/)
-  await desk.evaluate((image: HTMLImageElement) => image.decode())
+  await expect(artwork).toHaveAttribute('src', /panels-day/)
+  await artwork.evaluate((image: HTMLImageElement) => image.decode())
   const brand = await page.locator('.login-brand').boundingBox()
   const card = await page.locator('.gm-login-form').boundingBox()
   expect(brand!.y).toBeLessThan(card!.y)
   expect(brand!.y + brand!.height).toBeGreaterThan(card!.y)
-  const art = (await desk.boundingBox())!
+  const art = (await artwork.boundingBox())!
   expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(800)
   expect(art.y + art.height).toBeLessThanOrEqual(800)
   const button = (await form.boundingBox())!
   const title = page.getByRole('heading', { name: 'Try the Skeleton demo.' })
   await expect(title).toBeVisible()
   expect((await title.boundingBox())!.x).toBeGreaterThan(button.x + button.width)
-  expect(art.x).toBeGreaterThan(button.x + button.width)
+  expect((await title.boundingBox())!.y).toBeLessThan(800 / 3)
+  expect(art.x).toBe(0)
+  expect(art.width).toBe(1280)
   await page.getByLabel('Username or email').fill('fixture')
   await page.emulateMedia({ colorScheme: 'dark' })
-  await expect(desk).toHaveAttribute('src', /architects-desk-dark/)
-  await desk.evaluate((image: HTMLImageElement) => image.decode())
+  await expect(artwork).toHaveAttribute('src', /panels-night/)
+  await artwork.evaluate((image: HTMLImageElement) => image.decode())
   await expect(page.getByLabel('Username or email')).toHaveValue('fixture')
   const themeToggle = page.getByRole('button', { name: /^Appearance:/ })
   await expect(themeToggle).toHaveAccessibleName('Appearance: System → Light')
   await expect(themeToggle.locator('.lucide-sun-moon')).toHaveCount(1)
   await themeToggle.click()
-  await expect(desk).toHaveAttribute('src', /architects-desk-light/)
+  await expect(artwork).toHaveAttribute('src', /panels-day/)
   await expect(page.getByLabel('Username or email')).toHaveValue('fixture')
   await page.reload()
   await expect(themeToggle).toHaveAccessibleName('Appearance: Light → Dark')
   await expect(themeToggle.locator('.lucide-sun')).toHaveCount(1)
-  await expect(desk).toHaveAttribute('src', /architects-desk-light/)
+  await expect(artwork).toHaveAttribute('src', /panels-day/)
   await themeToggle.click()
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await expect(page.locator('.login-moon')).toBeVisible()
-  await expect(page.locator('.login-moon')).toHaveCSS('animation-name', 'none')
   await page.emulateMedia({ colorScheme: 'light' })
-  await expect(desk).toHaveAttribute('src', /architects-desk-dark/)
+  await expect(artwork).toHaveAttribute('src', /panels-night/)
   await expect(themeToggle).toHaveAccessibleName('Appearance: Dark → System')
   await expect(themeToggle.locator('.lucide-moon')).toHaveCount(1)
   await themeToggle.click()
-  await expect(desk).toHaveAttribute('src', /architects-desk-light/)
+  await expect(artwork).toHaveAttribute('src', /panels-day/)
   await page.setViewportSize({ width: 390, height: 844 })
   await expect(themeToggle).toBeInViewport()
   await expect(form).toBeInViewport()
-  expect((await desk.boundingBox())!.y).toBeGreaterThan((await form.boundingBox())!.y)
+  expect((await title.boundingBox())!.y).toBeLessThan((await form.boundingBox())!.y)
+  expect((await artwork.boundingBox())!.width).toBe(390)
 })
 test('login shows only explicitly published demo credentials', async ({ page }) => {
   await page.route('**/api/auth/me', route => route.fulfill({ status: 401, json: {} }))
@@ -138,7 +140,7 @@ test('employee sees the server projection and can view then sign out', async ({ 
   await mockDirectory(page, false)
   await expect(page.getByRole('heading', { name: 'Organization', includeHidden: true })).toHaveCount(0)
   await expect(page.getByRole('separator', { includeHidden: true })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Settings', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Administration', exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: /^(Create|Edit|Delete)$/ })).toHaveCount(0)
   await expect(page.getByRole('columnheader', { name: /Salary/ })).toHaveCount(0)
   await page.getByRole('button', { name: 'View', exact: true }).click()
@@ -223,6 +225,7 @@ test('quick filters keep focus across queries and combine text and date bounds',
   await page.getByRole('button', { name: 'Quick filter', exact: true }).click()
   const row = page.getByRole('row', { name: 'Column quick filters' })
   const text = row.getByRole('textbox', { name: 'Filter Last name' })
+  await expect(page.locator('.gm-filter-tools button')).toHaveCount(1)
   const fieldTops = await row.locator('td').evaluateAll(cells => cells.flatMap(cell => {
     const field = cell.querySelector('.v-field')
     return field ? [field.getBoundingClientRect().top] : []
@@ -243,6 +246,8 @@ test('quick filters keep focus across queries and combine text and date bounds',
   const cleared = query()
   await page.getByRole('button', { name: 'Clear quick filters' }).click()
   expect((await cleared).postDataJSON().filters).toBeUndefined()
+  await expect(row).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Quick filter', exact: true })).toHaveAttribute('aria-expanded', 'false')
 })
 
 test('the app rail stays aligned when the contextual drawer closes and can switch applications', async ({ page }) => {
@@ -303,7 +308,7 @@ test('the footer uses server sizes, row ranges and page counts', async ({ page }
   await expect(footer).toContainText('Page 1 of 2')
 })
 
-test('Settings opens its dashboard first and retains the most recent job failure after recovery', async ({ page }) => {
+test('A monitoring-only role opens the dashboard and retains the most recent job failure after recovery', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await mockDirectory(page, true)
   let overdue = true
@@ -317,7 +322,8 @@ test('Settings opens its dashboard first and retains the most recent job failure
     id: '1', name: 'database.ping.primary', schedule: 'interval', runs: 3, failures: 1, running: 0,
     outcome: 'success', lastFailedAt: '2026-11-28T12:00:00Z', lastError: 'database connection check failed'
   }] } }))
-  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await page.getByRole('button', { name: 'Administration', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Users & sessions' })).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible()
   const attention = page.getByRole('region', { name: 'Attention needed' })
   await expect(attention).toContainText('Outbound import')

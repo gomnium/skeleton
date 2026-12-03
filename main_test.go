@@ -118,7 +118,6 @@ func TestComposedServerHTTPAndShutdown(t *testing.T) {
 	}
 	h, err := app.Router().Finalize()
 	must(t, err)
-	h = sec.Browser.Middleware(h)
 	if err := app.Router().GET("/late", http.NotFoundHandler()); !errors.Is(err, router.ErrFinalized) {
 		t.Fatal(err)
 	}
@@ -211,7 +210,7 @@ func TestApplicationPluginSelectionsMountOnlyTheirRoutes(t *testing.T) {
 		id      string
 		enabled []string
 	}{
-		{"settings", []string{"settings"}}, {"directory", []string{"directory"}}, {"projects", []string{"projects"}}, {"empty", []string{}}, {"reordered", []string{"settings", "projects", "directory"}},
+		{"administration", []string{"administration"}}, {"legacy settings", []string{"settings"}}, {"directory", []string{"directory"}}, {"projects", []string{"projects"}}, {"empty", []string{}}, {"reordered", []string{"administration", "projects", "directory"}},
 	} {
 		t.Run(tc.id, func(t *testing.T) {
 			cfg, err := loadConfig("config.json")
@@ -232,12 +231,11 @@ func TestApplicationPluginSelectionsMountOnlyTheirRoutes(t *testing.T) {
 			must(t, register(app, client, sec, cfg))
 			handler, err := app.Router().Finalize()
 			must(t, err)
-			handler = sec.Browser.Middleware(handler)
-			for id, path := range map[string]string{"directory": "/api/grids/employees/schema", "projects": "/api/grids/projects/schema", "settings": "/api/settings/overview"} {
+			for id, path := range map[string]string{"directory": "/api/grids/employees/schema", "projects": "/api/grids/projects/schema", "administration": "/api/settings/overview"} {
 				rec := httptest.NewRecorder()
 				handler.ServeHTTP(rec, httptest.NewRequest("GET", path, nil))
 				want := 404
-				if slices.Contains(tc.enabled, id) {
+				if slices.Contains(tc.enabled, id) || (id == "administration" && slices.Contains(tc.enabled, "settings")) {
 					want = 401
 				}
 				if rec.Code != want {

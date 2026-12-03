@@ -18,6 +18,7 @@ func Auth(r *router.Router, c *controller.AuthController) error {
 		// obtains account authority only from authentication.From; SCS checks Origin.
 		{"POST", "/api/auth/logout", router.Public, c.Logout},
 		{"GET", "/api/auth/me", router.Secure, c.Current},
+		{"PUT", "/api/auth/me/preferences", router.Secure, c.Preferences},
 	} {
 		h := gc.Action(v.fn, func(o *gc.Options) error {
 			o.RejectUnknownFields = true

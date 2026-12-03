@@ -20,12 +20,12 @@ WORKDIR /src/vue
 COPY --from=sources /src/vue ./
 RUN npm ci && npm run build:lib
 WORKDIR /src/skeleton/frontend
-COPY --from=sources /src/skeleton/extensions/monitor/frontend /src/skeleton/extensions/monitor/frontend
+COPY --from=sources /src/skeleton/extensions/administration/frontend /src/skeleton/extensions/administration/frontend
 COPY --from=sources /src/gomnium/locale/client /src/gomnium/locale/client
 COPY frontend ./
 COPY public ../public
 COPY --from=backend /src/skeleton/public/assets/locales ../public/assets/locales
-RUN npm ci --install-links=false && npm run build
+RUN npm ci --install-links=false && npm run build && mkdir /locale-live
 
 FROM frontend AS browser-tests
 COPY tests/testdata ../tests/testdata
@@ -36,6 +36,7 @@ WORKDIR /app
 COPY --from=backend /out/ ./
 COPY config.json ./
 COPY --from=frontend /src/skeleton/public ./public
+COPY --from=frontend --chown=65532:65532 /locale-live /app/public/assets/locales/live
 USER 65532:65532
 EXPOSE 8080
 ENTRYPOINT ["/app/gomnium-skeleton"]

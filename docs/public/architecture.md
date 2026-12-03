@@ -7,13 +7,13 @@ One Go server serves the bundled Vue interface and the PostgreSQL-backed API. Th
 | Gomnium Go framework | Shared authentication, authorization, routing, grids and locale publication belong in the framework. |
 | Gomnium Vue | Shared grid controls, form presentation and the application shell belong in the Vue library. |
 | Skeleton | The host assembles the plugins, selects their order in `config.json`, and supplies sample domain models and their permissions. |
-| Monitor | The Settings dashboard, scheduler views and health checks are released together in the [Monitor plugin](https://github.com/gomnium/plugin-monitor). |
+| Administration | User and session management, monitoring dashboards, scheduler views and health checks are released together in the [Administration plugin](https://github.com/gomnium/plugin-administration). |
 
 ## Enable an application
 
-The order of the `plugins` array in `config.json` determines the order of installed applications. To run Settings alone, set the array to `["settings"]` and restart the host. The server mounts enabled routes, enforces their permissions and reports visible applications in the session. The Vue host matches each reported ID and API version to its installed frontend.
+The order of the `plugins` array in `config.json` determines the order of installed applications. To run Administration alone, set the array to `["administration"]` and restart the host. The server mounts enabled routes, enforces their permissions and reports visible applications in the session. The Vue host matches each reported ID and API version to its installed frontend.
 
-Adding a new plugin requires its Go factory, Vue adapter and RBAC grants. Enabling an already installed plugin only requires configuration and a restart. The [application plugins guide](plugins.md) covers registration, version compatibility and upgrading the pinned Monitor submodule.
+Adding a new plugin requires its Go factory, Vue adapter and RBAC grants. Enabling an already installed plugin only requires configuration and a restart. The [application plugins guide](plugins.md) covers registration, version compatibility and upgrading the pinned Administration submodule.
 
 ## Follow a grid request
 

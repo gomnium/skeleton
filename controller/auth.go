@@ -1,7 +1,13 @@
 package controller
 
 import (
+	"encoding/json"
 	"errors"
+	"github.com/gomnium/gomnium/application/profile"
+	"github.com/gomnium/gomnium/locale/filesystem"
+	"maps"
+	"os"
+	"path/filepath"
 	"slices"
 
 	"github.com/gomnium/gomnium/application"
@@ -13,8 +19,9 @@ import (
 )
 
 type AuthController struct {
-	Security     *security.Runtime
-	Applications *application.Registry
+	PublicDirectory string
+	Security        *security.Runtime
+	Applications    *application.Registry
 }
 
 type loginInput struct {
@@ -86,8 +93,48 @@ func (c *AuthController) Current(ctx *gc.Context) error {
 	}
 
 	response := map[string]any{"version": "1", "user": map[string]string{"id": p.User().ID}, "permissions": granted}
+	if c.Security.Preferences != nil {
+		prefs, err := c.Security.Preferences.Read(ctx.Request.Context(), p)
+		if err != nil {
+			return detailError(err)
+		}
+		response["preferences"] = prefs
+	}
 	if c.Applications != nil {
 		response["applications"] = c.Applications.Visible(granted)
 	}
 	return ctx.JSON(200, response)
+}
+
+func (c *AuthController) Preferences(ctx *gc.Context) error {
+	p, ok := authentication.From(ctx.Request)
+	if !ok {
+		return &gc.HTTPError{Status: 401, Code: "unauthenticated"}
+	}
+	if c.Security.Preferences == nil {
+		return &gc.HTTPError{Status: 503, Code: "preferences_unavailable"}
+	}
+	var in profile.Preferences
+	if err := ctx.DecodeJSON(&in); err != nil {
+		return err
+	}
+	dir := filepath.Join(c.PublicDirectory, "assets", "locales")
+	raw, err := os.ReadFile(filepath.Join(dir, "live", "manifest.json"))
+	if errors.Is(err, os.ErrNotExist) {
+		raw, err = os.ReadFile(filepath.Join(dir, "manifest.json"))
+	}
+	if err != nil {
+		return &gc.HTTPError{Status: 503, Code: "languages_unavailable"}
+	}
+	var manifest filesystem.Manifest
+	if json.Unmarshal(raw, &manifest) != nil || len(manifest.Catalogs) == 0 {
+		return &gc.HTTPError{Status: 503, Code: "languages_unavailable"}
+	}
+	if err = c.Security.Preferences.Save(ctx.Request.Context(), p, in, slices.Collect(maps.Keys(manifest.Catalogs))); err != nil {
+		if errors.Is(err, profile.ErrInvalid) {
+			return &gc.HTTPError{Status: 422, Code: "invalid_preferences"}
+		}
+		return detailError(err)
+	}
+	return ctx.NoContent(204)
 }

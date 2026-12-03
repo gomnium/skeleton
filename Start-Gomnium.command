@@ -6,12 +6,20 @@ umask 077
 
 fail() { printf '%s\n' "$*" >&2; exit 1; }
 dev=false
+workspace=false
 case "${1:-}" in
   --dev) dev=true ;;
+  --workspace) workspace=true ;;
   '') ;;
-  *) fail "Usage: ./Start-Gomnium.command [--dev]" ;;
+  *) fail "Usage: ./Start-Gomnium.command [--dev|--workspace]" ;;
 esac
-make deps
+if "$workspace"; then
+  for source in ../gomnium/go.mod ../vue/package.json extensions/administration/go.mod; do
+    [[ -f "$source" ]] || fail "Missing workspace source: $source"
+  done
+else
+  make deps
+fi
 
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 command -v brew >/dev/null || fail "Install Homebrew from https://brew.sh and open this launcher again."
@@ -31,7 +39,7 @@ if /usr/sbin/lsof -nP -iTCP:"$port" -sTCP:LISTEN >/dev/null; then
   fail "Port $port is in use. Run GOMNIUM_MAC_PORT=8081 ./Start-Gomnium.command to use another port."
 fi
 
-state="$HOME/Library/Application Support/Gomnium Skeleton/local-dev"
+state="${GOMNIUM_MAC_STATE_DIR:-$HOME/Library/Application Support/Gomnium Skeleton/local-dev}"
 mkdir -p "$state"
 chmod 700 "$state"
 # macOS shlock acquires the lock atomically and reclaims it after a dead launcher.
@@ -63,6 +71,8 @@ if "$dev"; then
   if /usr/sbin/lsof -nP -iTCP:5173 -sTCP:LISTEN >/dev/null; then fail "Port 5173 is already in use."; fi
   make tmp/bin/air
 fi
+# Use the same origin for local demo credentials, session cookies and sign-in.
+export VITE_GOMNIUM_LOCAL_DEMO=1
 make frontend
 go build -o "$state/gomnium-skeleton" .
 if [[ ! -f "$state/data/PG_VERSION" ]]; then
@@ -90,7 +100,16 @@ for role in employee manager administrator; do
   export "GOMNIUM_DEMO_${upper}_PASSWORD=$(cat "$password_file")"
 done
 "$state/gomnium-skeleton" migrate
-"$state/gomnium-skeleton" seed
+# Refresh demo role grants once when upgrading an existing review database.
+seed_stamp="$state/data/.gomnium-demo-administration-v2"
+if [[ ! -f "$seed_stamp" ]]; then
+  "$state/gomnium-skeleton" seed
+  touch "$seed_stamp"
+fi
+if "$workspace" && [[ "${GOMNIUM_MAC_REVIEW_TESTS:-0}" == 1 ]]; then
+  printf '%s\n' 'Checking service account permissions, concurrent limits, and endpoint reporting in a separate disposable database…'
+  GOMNIUM_TEST_POSTGRES_SOCKET="$socket_dir" go test -race -tags=localreview -count=1 -run '^TestPostgresAPIKeys$' ./tests
+fi
 unset GOMNIUM_DEMO_MANAGER_PASSWORD
 export GOMNIUM_SHOW_LOCAL_DEMO_LOGINS=1
 if "$dev"; then
