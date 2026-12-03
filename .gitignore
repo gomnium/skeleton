@@ -36,3 +36,5 @@ dist/
 /frontend/test-results/
 /frontend/playwright-report/
 /public/assets/locales/.gomnium-locale.lock
+
+/public/assets/locales/live/

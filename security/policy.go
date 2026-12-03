@@ -3,12 +3,14 @@
 package security
 
 import (
+	"github.com/gomnium/gomnium/auth/admin"
+	"github.com/gomnium/gomnium/auth/apikey"
 	"github.com/gomnium/gomnium/auth/rbac"
 	"github.com/gomnium/gomnium/grid"
-	"github.com/gomnium/plugin-monitor/backend"
+	"github.com/gomnium/plugin-administration/backend"
 )
 
-const Monitoring = monitor.ReadPermission
+const Monitoring = administration.ReadPermission
 
 const Management = "policy:manage"
 
@@ -49,7 +51,7 @@ func Grants(role string) []string {
 	case "manager":
 		return []string{"employees.salary:read"}
 	case "administrator":
-		return []string{Management, Monitoring, "employees:create", "employees:update", "employees:delete", "employees.data:create", "employees.data:update", "employees.projects:create", "employees.projects:update", "employees.salary:create", "employees.salary:update", "employees.salary:filter", "employees.salary:sort"}
+		return []string{Management, Monitoring, apikey.ReadPermission, apikey.ManagePermission, admin.ReadPermission, admin.CreatePermission, admin.StatusPermission, admin.RevokePermission, admin.ProfilePermission, admin.PasswordPermission, admin.InactivityPermission, "employees:create", "employees:update", "employees:delete", "employees.data:create", "employees.data:update", "employees.projects:create", "employees.projects:update", "employees.salary:create", "employees.salary:update", "employees.salary:filter", "employees.salary:sort"}
 	}
 	return nil
 }

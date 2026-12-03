@@ -5,7 +5,7 @@
 .env.*
 **/node_modules
 **/.git
-extensions/monitor
+extensions/administration
 internal/reports
 internal/tools/bin
 tmp

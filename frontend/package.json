@@ -10,7 +10,7 @@
     "test:browser": "playwright test"
   },
   "dependencies": {
-    "@gomnium/plugin-monitor-vue": "file:../extensions/monitor/frontend/vue",
+    "@gomnium/plugin-administration-vue": "file:../extensions/administration/frontend/vue",
     "@gomnium/vue": "file:../../vue",
     "vue": "3.5.46",
     "vuetify": "4.3.5",

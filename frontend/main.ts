@@ -4,12 +4,16 @@ import { aliases, mdi } from 'vuetify/iconsets/mdi-svg'
 import 'vuetify/styles'
 import '@gomnium/vue/style.css'
 import type { en } from 'vuetify/locale'
-import { createGomniumLocale, matchLanguage } from '@gomnium/vue'
+import { createGomniumLocale, createGomniumNotifications, createGomniumPreferences, matchLanguage } from '@gomnium/vue'
 import { createTranslator, loadPublication } from '../../gomnium/locale/client/locale.mjs'
 import App from './App.vue'
 
 declare const __GOMNIUM_DEFAULT_CATALOG__: Parameters<typeof createTranslator>[0]
-const locale = createGomniumLocale(loadPublication, new URL('/assets/locales/', location.href),
+const locale = createGomniumLocale(async (base, selection, options) => {
+  const live=new URL('live/',base)
+  const response=await fetch(new URL('manifest.json',live),{method:'HEAD',signal:options.signal,cache:'no-store'})
+  return loadPublication(response.ok && response.headers.get('content-type')?.includes('json') ? live : base,selection,options)
+}, new URL('/assets/locales/', location.href),
   'gomnium-skeleton.language', createTranslator(__GOMNIUM_DEFAULT_CATALOG__))
 
 // Keep component-library messages separate from the application messages published by Go.
@@ -26,7 +30,8 @@ const vuetify = createVuetify({
   theme: { defaultTheme: 'system', themes: { light: {
     dark: false, colors: { primary: '#23584e', background: '#f6f8f7', surface: '#ffffff' }
   }, dark: {
-    dark: true, colors: { primary: '#9ed9cb', background: '#10252c', surface: '#10252c', 'on-surface': '#e6eeea' }
+    dark: true, colors: { primary: '#9ed9cb', background: '#10252c', surface: '#19333b', 'on-surface': '#edf4f2',
+      'surface-variant': '#304b52', 'on-surface-variant': '#d4e4e6', success: '#92deb0', error: '#ffb4ab' }
   } } },
   defaults: { VBtn: { rounded: 'lg' }, VTextField: { variant: 'outlined' }, VSelect: { variant: 'outlined' } }
 })
@@ -45,5 +50,11 @@ watch(locale.language, async (language, _, onCleanup) => {
   }
   if (active) vuetify.locale.current.value = tag
 }, { immediate: true })
-createApp(App).use(vuetify).use(locale).mount('#app')
-void locale.select()
+if (import.meta.env.VITE_GOMNIUM_LOCAL_DEMO === '1' && location.hostname === 'localhost') {
+  const localURL = new URL(location.href)
+  localURL.hostname = '127.0.0.1'
+  location.replace(localURL.href)
+} else {
+  createApp(App).use(vuetify).use(locale).use(createGomniumNotifications()).use(createGomniumPreferences()).mount('#app')
+  void locale.select()
+}

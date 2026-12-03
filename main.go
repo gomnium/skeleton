@@ -4,17 +4,19 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/gomnium/gomnium/locale"
+	"github.com/gomnium/skeleton/locales"
 	"log"
-	"net/http"
 	"os"
+	"path/filepath"
+	"slices"
 	"time"
 
 	"github.com/gomnium/gomnium/application"
 	"github.com/gomnium/gomnium/config/koanf"
 	"github.com/gomnium/gomnium/database/migrate"
-	"github.com/gomnium/gomnium/router"
 	"github.com/gomnium/gomnium/server"
-	"github.com/gomnium/plugin-monitor/backend"
+	"github.com/gomnium/plugin-administration/backend"
 	appcontroller "github.com/gomnium/skeleton/controller"
 	"github.com/gomnium/skeleton/migrations"
 	"github.com/gomnium/skeleton/models"
@@ -47,9 +49,7 @@ func run(ctx context.Context, args []string) (result error) {
 	}
 	var app *server.Server
 	var securityRuntime *security.Runtime
-	app, err = server.New(server.Options{Config: cfg, Middleware: []router.Middleware{func(next http.Handler) http.Handler {
-		return securityRuntime.Browser.Middleware(next)
-	}}, Checks: []server.Check{func(check context.Context) error {
+	app, err = server.New(server.Options{Config: cfg, Checks: []server.Check{func(check context.Context) error {
 		db, e := app.Database("")
 		if e != nil {
 			return e
@@ -107,7 +107,7 @@ func run(ctx context.Context, args []string) (result error) {
 	if origin == "" && cfg.App.Environment == "development" {
 		origin = "http://127.0.0.1:8080"
 	}
-	securityRuntime, err = security.New(db, origin, cfg.App.Environment == "development")
+	securityRuntime, err = security.NewWithInactivityDefault(db, origin, cfg.App.Environment == "development", cfg.Administration.InactivityDays)
 	if err != nil {
 		return errors.New("invalid authentication configuration; configure GOMNIUM_ORIGIN")
 	}
@@ -139,21 +139,28 @@ func register(app *server.Server, client *models.Client, securityRuntime *securi
 	if securityRuntime == nil {
 		return errors.New("authentication required")
 	}
-	if err := app.Router().Use(securityRuntime.Authentication.Middleware); err != nil {
+	if err := app.Router().UseMatched(securityRuntime.Authentication.BrowserOrAPIKeys(securityRuntime.Browser.Middleware, securityRuntime.APIKeys)); err != nil {
 		return err
 	}
 	if err := app.Router().SetGuard(securityRuntime.Authentication); err != nil {
 		return err
 	}
-	apps, err := application.New(cfg.Plugins,
+	// Existing host configurations may still name the former Settings plugin.
+	enabled := slices.Clone(cfg.Plugins)
+	for i, id := range enabled {
+		if id == "settings" {
+			enabled[i] = "administration"
+		}
+	}
+	apps, err := application.New(enabled,
 		directory.Plugin(app, client, securityRuntime, cfg.Grid.PageSize),
 		projects.Plugin(app, client, securityRuntime, cfg.Grid.PageSize),
-		monitor.Plugin(app, cfg, securityRuntime.Authorization.Require(monitor.ReadPermission)),
+		administration.WithManagement(administration.Administration(app, cfg, securityRuntime.Authorization.Require(administration.ReadPermission), securityRuntime.AccountAdmin, securityRuntime.AccountGrid, securityRuntime.APIKeys), app, securityRuntime.PolicyStore, securityRuntime.Navigation, securityRuntime.Authorizer, security.Management, securityRuntime.Authorization.Require(security.Management), administration.Translations{Editor: locale.Editor{Store: securityRuntime.LocaleStore}, Source: locales.Source, Directory: filepath.Join(cfg.HTTP.SPA.Directory, "assets", "locales", "live")}),
 	)
 	if err != nil {
 		return err
 	}
-	if err := approuter.Auth(app.Router(), &appcontroller.AuthController{Security: securityRuntime, Applications: apps}); err != nil {
+	if err := approuter.Auth(app.Router(), &appcontroller.AuthController{Security: securityRuntime, Applications: apps, PublicDirectory: cfg.HTTP.SPA.Directory}); err != nil {
 		return err
 	}
 	if err := registerLocalDemo(app.Router(), cfg); err != nil {

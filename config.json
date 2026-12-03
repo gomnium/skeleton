@@ -21,7 +21,8 @@
     "spa": {"enabled": true, "directory": "public", "index": "index.html", "prefix": "/", "exclude_prefixes": ["/health", "/private"]},
     "health": {"enabled": true, "live_path": "/health/live", "ready_path": "/health/ready", "timeout": "2s"}
   },
-  "plugins": ["directory", "projects", "settings"],
+  "administration": {"inactivity_days": 90},
+  "plugins": ["directory", "projects", "administration"],
   "grid": {"page_size": 10},
   "database": {
     "default": "main",

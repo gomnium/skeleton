@@ -8,4 +8,4 @@ read -r sha ref <<< "$result"
 [[ "$sha" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ && "$ref" == "refs/heads/$FRAMEWORK_REF" && "$result" != *$'\n'* ]]
 printf 'sha=%s\n' "$sha" >> "${GITHUB_OUTPUT:?}"
 # Docker builds from a plain clone fetch this same submodule commit explicitly.
-[[ "$(git rev-parse HEAD:extensions/monitor)" == "$MONITOR_REVISION" ]]
+[[ "$(git rev-parse HEAD:extensions/administration)" == "$ADMINISTRATION_REVISION" ]]
