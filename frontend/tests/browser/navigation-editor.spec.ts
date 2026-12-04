@@ -19,7 +19,7 @@ test('compose a drawer, preview it, then save the nested changes',async({page})=
   await editor.getByLabel('Navigation label').fill('Settings')
   await editor.getByRole('button',{name:'Employees /directory/employees'}).click()
   await editor.getByRole('button',{name:'Entry icon'}).click()
-  await page.getByLabel('Search icons').fill('user')
+  await page.getByRole('textbox',{name:'Search icons',exact:true}).fill('user')
   await page.getByRole('button',{name:'mdi-account',exact:true}).click()
   await editor.getByRole('button',{name:'Unused only'}).click()
   await expect(editor.getByText('No matching routes.')).toBeVisible()

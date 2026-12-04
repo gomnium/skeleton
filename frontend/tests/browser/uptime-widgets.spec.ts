@@ -66,7 +66,7 @@ test('new checks and newly added SFTP folders start pristine', async ({page}) =>
   await dialog.getByLabel('Name',{exact:true}).fill('')
   await expect(dialog.getByText('Enter a name.')).toBeVisible()
   await expect(dialog.getByText('Enter a hostname or IP address.')).toHaveCount(0)
-  await dialog.getByRole('combobox').click()
+  await dialog.getByRole('combobox',{name:'Protocol',exact:true}).press('ArrowDown')
   await page.getByRole('option',{name:'sftp',exact:true}).click()
   await dialog.getByRole('button',{name:'Add folder'}).click()
   await expect(dialog.getByLabel('Folder',{exact:true})).toBeVisible()
