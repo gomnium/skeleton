@@ -19,9 +19,11 @@ func NewDepartmentController(service *services.DepartmentService) (*DepartmentCo
 	}
 	return &DepartmentController{Service: service}, nil
 }
-func (c *DepartmentController) List(ctx *gc.Context) error   { return c.Grid.ListAction(ctx) }
-func (c *DepartmentController) Schema(ctx *gc.Context) error { return c.Grid.SchemaAction(ctx) }
-func (c *DepartmentController) Query(ctx *gc.Context) error  { return c.Grid.QueryAction(ctx) }
+func (c *DepartmentController) List(ctx *gc.Context) error { return c.Grid.ListAction(ctx) }
+func (c *DepartmentController) Schema(ctx *gc.Context) error {
+	return c.Grid.OperationSchemaAction(ctx)
+}
+func (c *DepartmentController) Query(ctx *gc.Context) error { return c.Grid.QueryAction(ctx) }
 func (c *DepartmentController) Details(ctx *gc.Context) error {
 	id, err := recordID(ctx)
 	if err != nil {

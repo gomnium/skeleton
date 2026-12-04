@@ -1,9 +1,12 @@
 <script setup lang="ts">
-import { onMounted, ref, shallowRef } from 'vue'
-import { VAlert, VApp, VMain, VBtn, VProgressLinear } from 'vuetify/components'
+import { mdiAccountGroupOutline, mdiDomain, mdiBriefcaseOutline, mdiFolderOutline, mdiCogOutline, mdiLinkVariant } from '@mdi/js'
+import catalogUrl from '@mdi/js/mdi.js?url'
+import { defineAsyncComponent, type Component, onMounted, ref, shallowReactive, shallowRef } from 'vue'
+import { VAlert, VApp, VMain, VProgressLinear } from 'vuetify/components'
 import { useTheme } from 'vuetify'
 import type { Session, Preferences, MenuShortcut } from '@gomnium/vue'
-import { ApiError, messageOf, createClient, GomniumLayout, GomniumLogin, GomniumToasts, useGomniumNotifications, useGomniumPreferences, useGomniumLocale, GomniumLanguageMenu, GomniumAccountMenu, useTranslate, provideNavigationBadges, provideNavigationEditor, useApplicationHost } from '@gomnium/vue'
+import { GomniumGridPage, ApiError, messageOf, createClient, GomniumLayout, GomniumLogin, GomniumToasts, useGomniumNotifications, useGomniumPreferences, useGomniumLocale, GomniumLanguageMenu, GomniumAccountMenu, useTranslate, provideNavigationBadges, provideNavigationEditor, useApplicationHost } from '@gomnium/vue'
+import { mdiFileOutline } from '@mdi/js'
 import AppearanceButton from './AppearanceButton.vue'
 import { installed } from './plugins/index.js'
 import panelsDay from './assets/skeleton/panels-day.jpg'
@@ -28,24 +31,61 @@ async function loadDemo() {
       typeof row?.login === 'string' && !!row.login && typeof row.password === 'string' && !!row.password)
   } catch { /* The optional demo card must never block sign-in. */ }
 }
-const session = shallowRef<Session | null>(null), restoring = ref(true), error = ref(''), signingOut = ref(false)
-const shortcuts = ref<MenuShortcut[]>([])
-const { setBadges, pageKeys, applications, unavailable, current, select, selectLocal, reset } = useApplicationHost(installed, session, t, shortcuts)
+const session = shallowRef<Session | null>(null), restoring = ref(true), signingOut = ref(false)
+const shortcuts = ref<MenuShortcut[]>()
+const files = import.meta.glob<Component>(['./pages/**/*.vue', './pages/**/*.page.ts'], { import:'default' })
+const standaloneViews = Object.fromEntries(Object.entries(files).map(([file,load]) =>
+  [file.slice(2), { view:defineAsyncComponent(load) }]))
+// Keep the short keys used by existing navigation entries.
+const drawerIcons = shallowReactive<Record<string, string>>({
+  people: mdiAccountGroupOutline,
+  building: mdiDomain,
+  briefcase: mdiBriefcaseOutline,
+  folder: mdiFolderOutline,
+  settings: mdiCogOutline,
+  link: mdiLinkVariant,
+})
+let iconLoad: Promise<void> | undefined
+function loadIcons() {
+  iconLoad ??= import(/* @vite-ignore */ catalogUrl).then(catalog => {
+    for (const [name, path] of Object.entries(catalog)) {
+      if (name.startsWith('mdi') && typeof path === 'string') {
+        drawerIcons[name.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase()] = path
+      }
+    }
+  }).catch(error => {
+    iconLoad = undefined
+    throw error
+  })
+  return iconLoad
+}
+const { setBadges, pageKeys, applications, unavailable, current, select, selectLocal, reset } = useApplicationHost(installed, session, t, shortcuts, window, '/', {
+  icons:drawerIcons, gridView:GomniumGridPage, views:standaloneViews, title:'Pages', icon:mdiFileOutline
+})
 provideNavigationBadges(setBadges)
 function clear() {
   if (session.value) { toast?.clear(); preferences?.apply(); void locale?.select() }
-  shortcuts.value=[];session.value = null; reset()
+  shortcuts.value=undefined;session.value = null; reset()
 }
 const client = createClient({ onUnauthorized: clear })
 async function refreshMenu() {
   const owner=session.value
   if (!owner) return
   const entries=await client.request<MenuShortcut[]>('/api/administration/menu')
-  if (owner===session.value) shortcuts.value=entries
+  if (owner===session.value) {
+    shortcuts.value=entries
+    if (entries.some(entry => entry.icon?.startsWith('mdi-') || entry.drawerSettings?.icon.startsWith('mdi-'))) await loadIcons()
+  }
 }
-provideNavigationEditor({pages:pageKeys,refresh:refreshMenu})
+provideNavigationEditor({icons:drawerIcons,loadIcons,pages:pageKeys,componentFiles:Object.keys(standaloneViews),refresh:async () => {
+  const owner=session.value
+  const updated=await client.me()
+  if (owner!==session.value) return
+  session.value=updated
+  await refreshMenu()
+}})
 function signedIn(value: Session) {
-  error.value = ''; session.value = value
+  session.value = value
   void refreshMenu().catch(() => { /* An optional administration plugin may be absent. */ })
   preferences?.apply(value.preferences)
   void locale?.select(value.preferences?.language || undefined, false)
@@ -58,15 +98,14 @@ async function savePreferences(value: Preferences) {
 }
 async function restore() {
   restoring.value = true
-  error.value = ''
   try { signedIn(await client.me()) }
-  catch (e) { if (!(e instanceof ApiError && e.status === 401)) { error.value = messageOf(e); toast?.error(error.value) } }
+  catch (e) { if (!(e instanceof ApiError && e.status === 401)) toast?.error(messageOf(e), { label: t('ui.retry','Retry'), run: restore }) }
   finally { restoring.value = false }
 }
 async function logout() {
   signingOut.value = true
-  try { await client.logout(); clear(); error.value = '' }
-  catch (e) { if (!(e instanceof ApiError && e.status === 401)) { error.value = messageOf(e); toast?.error(error.value) } }
+  try { await client.logout(); clear() }
+  catch (e) { if (!(e instanceof ApiError && e.status === 401)) toast?.error(messageOf(e), { label: t('ui.retry','Retry'), run: logout }) }
   finally { signingOut.value = false }
 }
 onMounted(() => {
@@ -78,7 +117,6 @@ onMounted(() => {
   <VApp v-if="restoring || !session" class="login-shell"><VMain>
     <VProgressLinear v-if="restoring" indeterminate :aria-label="t('directory.restoring')" />
     <template v-else>
-      <VAlert v-if="error" type="error">{{ error }} <VBtn variant="text" @click="restore">{{ t('ui.retry') }}</VBtn></VAlert>
       <div class="login-panels" aria-hidden="true">
         <img :src="theme.current.value.dark ? panelsNight : panelsDay" width="1254" height="627" alt="" />
       </div>
@@ -116,27 +154,37 @@ onMounted(() => {
       </GomniumLogin>
     </template>
   </VMain></VApp>
-  <GomniumLayout v-else :applications="applications" :application="current?.plugin.id" :active="current?.key" @select="select">
-    <template #drawer-brand>
-      <span class="brand"><span class="brand-mark" aria-hidden="true">G</span> Gomnium</span>
+  <component :is="current?.plugin.pages?.[current.page]?.layout ?? GomniumLayout" v-else initials-rail compact-header bar-color="background" :applications="applications" :application="current?.drawer ?? current?.plugin.id" :active="current?.key" @select="select">
+    <template #rail-brand>
+      <div class="rail-wordmark">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 62 67" width="23" height="25" aria-hidden="true"><path fill="currentColor" d="M32 1 59 16.5 46 24 32 16 17 24.5v17L32 50l13-7.5V37H32V24.5h27v26L32 66 3 49.5v-32Z"/></svg>
+        <span>Gomnium</span>
+      </div>
     </template>
-    <template #brand="{ application }">{{ application?.title }}</template>
+    <template #brand><h1 v-if="current" class="page-label">{{ current.title }}</h1></template>
     <template #bar-actions>
       <AppearanceButton />
       <GomniumLanguageMenu />
       <GomniumAccountMenu v-if="session" :session="session"  :save-preferences="savePreferences" :busy="signingOut" @logout="logout" />
     </template>
-    <VAlert v-if="error" type="error" class="mb-4">{{ error }} <VBtn variant="text" @click="restore">{{ t('ui.retry') }}</VBtn></VAlert>
     <VAlert v-if="!session.applications || unavailable.length" type="warning" class="mb-4">{{ t('directory.plugins_incompatible') }} {{ unavailable.join(', ') }}</VAlert>
-    <component v-if="current" :is="current.plugin.view" :key="current.key" :page="current.page" :client="client" :session="session" @select="selectLocal" />
+    <div v-if="current" class="skeleton-page">
+      <component :is="current.plugin.pages?.[current.page]?.view ?? current.plugin.view" :key="current.key" v-bind="current.page.startsWith('grid:') ? {routePath: current.path} : {}" :page="current.page" :client="client" :session="session" @select="selectLocal" />
+    </div>
     <VAlert v-else-if="session.applications && !unavailable.length" type="info">{{ t('directory.no_access') }}</VAlert>
-  </GomniumLayout>
+  </component>
   <GomniumToasts />
 </template>
 <style>
 body { margin:0; font-family: Inter, system-ui, sans-serif; }
-.brand { display:flex; align-items:center; gap:.75rem; }
-.brand { font-size:1.1rem; font-weight:700; }.brand-mark { border:1px solid #97c4b6; border-radius:8px; padding:.14rem .54rem; }
+.rail-wordmark { display:grid; justify-items:center; gap:2px; color:rgb(var(--v-theme-on-surface)); font-size:10px; font-weight:650; line-height:1.1; }
+.rail-wordmark svg { color:rgb(var(--v-theme-primary)); }
+.page-label { min-width:0; margin:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:1.125rem; line-height:1.3; font-weight:650; }
+/* The Skeleton app bar owns the page heading. Keep descriptions and actions in the view. */
+.skeleton-page > h1,
+.skeleton-page .gm-monitor > header > h1,
+.skeleton-page .gm-heading > div:first-child > h1 { display:none; }
+.skeleton-page .gm-heading:has(> div:only-child > h1:only-child) { display:none; }
 
 .login-shell {
   --login-sky:#faf8f0;

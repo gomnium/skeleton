@@ -20,7 +20,7 @@ func NewProjectController(service *services.ProjectService) (*ProjectController,
 	return &ProjectController{Service: service}, nil
 }
 func (c *ProjectController) List(ctx *gc.Context) error   { return c.Grid.ListAction(ctx) }
-func (c *ProjectController) Schema(ctx *gc.Context) error { return c.Grid.SchemaAction(ctx) }
+func (c *ProjectController) Schema(ctx *gc.Context) error { return c.Grid.OperationSchemaAction(ctx) }
 func (c *ProjectController) Query(ctx *gc.Context) error  { return c.Grid.QueryAction(ctx) }
 func (c *ProjectController) Details(ctx *gc.Context) error {
 	id, err := recordID(ctx)

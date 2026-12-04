@@ -5,9 +5,9 @@ env_files = [".env"]
 [build]
 cmd = "go build -o ./tmp/gomnium-skeleton ."
 entrypoint = ["./tmp/gomnium-skeleton"]
-include_ext = ["go", "html", "css", "js", "tmpl", "tpl"]
+include_ext = ["go", "html", "css", "js", "tmpl", "tpl", "sql", "sum"]
 include_file = ["config.json", ".env", "public/logo.txt"]
-exclude_dir = [".git", ".agents", ".codex", ".aws", "tmp", "vendor", "migrations", "tests", "models/ent", "models/schema", "public/locales", "frontend", "public/assets/directory"]
+exclude_dir = [".git", ".agents", ".codex", ".aws", "tmp", "vendor", "tests", "models/ent", "models/schema", "public/locales", "frontend", "public/assets/directory"]
 exclude_regex = ["_test\\.go$", "orm_gen\\.go$"]
 delay = 500
 stop_on_error = false

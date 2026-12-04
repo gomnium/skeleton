@@ -21,7 +21,7 @@ func NewEmployeeController(service *services.EmployeeService) (*EmployeeControll
 	return &EmployeeController{Service: service}, nil
 }
 func (c *EmployeeController) List(ctx *gc.Context) error   { return c.Grid.ListAction(ctx) }
-func (c *EmployeeController) Schema(ctx *gc.Context) error { return c.Grid.SchemaAction(ctx) }
+func (c *EmployeeController) Schema(ctx *gc.Context) error { return c.Grid.OperationSchemaAction(ctx) }
 func (c *EmployeeController) Query(ctx *gc.Context) error  { return c.Grid.QueryAction(ctx) }
 func (c *EmployeeController) Details(ctx *gc.Context) error {
 	id, err := recordID(ctx)

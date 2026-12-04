@@ -169,8 +169,12 @@ func (s *EmployeeService) Save(ctx context.Context, p auth.Principal, id int, in
 			seen[v] = true
 		}
 	}
+	requirements, err := s.Grid.RoleRequirements(ctx, p)
+	if err != nil {
+		return 0, err
+	}
 	var result int
-	err := s.Client.WithTx(ctx, &sql.TxOptions{Isolation: sql.LevelSerializable}, func(tx *models.Client) error {
+	err = s.Client.WithTx(ctx, &sql.TxOptions{Isolation: sql.LevelSerializable}, func(tx *models.Client) error {
 		m := models.Employee{}
 		if id > 0 {
 			var e error
@@ -229,6 +233,39 @@ func (s *EmployeeService) Save(ctx context.Context, p auth.Principal, id int, in
 		if len(in.DepartmentID) > 0 {
 			m.DepartmentID = department
 			changes = append(changes, "DepartmentID")
+		}
+		if len(requirements) > 0 {
+			values := m.ORMRow()
+			// ORMRow includes loaded columns on PATCH. Overlay explicitly supplied
+			// values for both new and existing records, preserving null and [].
+			raw, err := json.Marshal(in)
+			if err != nil {
+				return err
+			}
+			var body map[string]json.RawMessage
+			if err = json.Unmarshal(raw, &body); err != nil {
+				return err
+			}
+			for _, field := range fields {
+				if field == "projects" {
+					values[field] = body["project_ids"]
+				} else {
+					values[field] = body[field]
+				}
+			}
+			values["department"] = values["department_id"]
+			if requirements["projects"].Update && id != 0 && in.ProjectIDs == nil {
+				count, err := tx.QueryProject().Where(orm.Has("Employees", orm.Eq("ID", id))).Count(ctx)
+				if err != nil {
+					return err
+				}
+				if count > 0 {
+					values["projects"] = true
+				}
+			}
+			if err := grid.ValidateRequired(requirements, op, values); err != nil {
+				return err
+			}
 		}
 		var e error
 		if id == 0 {

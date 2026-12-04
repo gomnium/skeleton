@@ -4,9 +4,10 @@ import { expect, test } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 
 const fixture = <T>(name: string): T => JSON.parse(readFileSync(new URL('../../../tests/testdata/employees-' + name + '.json', import.meta.url), 'utf8'))
-async function mockDirectory(page: Page, admin: boolean, includeProjects = false) {
+async function mockDirectory(page: Page, admin: boolean, includeProjects = false, persistentQuickFilter = false) {
   const schema = fixture<GridSchema>('schema'), data = fixture<GridPage>('page')
   const row = data.rows[0], record = { ...row.values, id: 1, projects: { items: [], hasMore: false } }
+  schema.grid.persistentQuickFilter = persistentQuickFilter
   data.rows = [row]
   data.pagination = { page: 1, pageSize: schema.grid.pageSize, totalPages: 1, totalRows: 1, hasNext: false, hasPrevious: false }
   const writes: [string, unknown][] = []
@@ -29,12 +30,12 @@ async function mockDirectory(page: Page, admin: boolean, includeProjects = false
     if (path === '/api/auth/logout') { signedIn = false; return route.fulfill({ status: 204 }) }
     if (!signedIn) return route.fulfill({ status: 401, json: { code: 'unauthenticated' } })
     if (path === '/api/auth/me') return json({ user: { id: 'fixture' }, applications: ['directory', ...(includeProjects ? ['projects'] : []), ...(admin ? ['administration'] : [])].map(id => ({id, api: 1})), permissions: ['employees:read', ...(includeProjects ? ['departments:read', 'projects:read'] : []), ...(admin ? ['settings:read'] : [])] })
-    if (path === '/api/grids/projects/schema') return json({ ...schema, grid: { ...schema.grid, id: 'projects', title: 'Projects', titleKey: 'grids.projects.title', rowActionsPosition: 'left' } })
-    if (path === '/api/grids/projects/query') return json({ ...data, gridId: 'projects' })
-    if (path.endsWith('/schema')) return json(schema)
+    if (path === '/api/projects/grid/schema') return json({ ...schema, grid: { ...schema.grid, id: 'projects', title: 'Projects', titleKey: 'grids.projects.title', rowActionsPosition: 'left' } })
+    if (path === '/api/projects/grid/query') return json({ ...data, gridId: 'projects' })
+    if (path.endsWith('/schema') || path.includes('/schema/view/')) return json(schema)
     if (path.endsWith('/query')) return json(data)
-    if (path === '/api/employees/1' && method === 'GET') return json(record)
-    if (['POST', 'PATCH', 'DELETE'].includes(method) && /^\/api\/employees(?:\/1)?$/.test(path)) {
+    if (path === '/api/employees/grid/record/id/1' && method === 'GET') return json(record)
+    if (['POST', 'PATCH', 'DELETE'].includes(method) && /^\/api\/employees\/grid\/(?:create|record\/id\/1)$/.test(path)) {
       writes.push([method, req.postDataJSON()])
       if (method === 'PATCH') Object.assign(row.values, req.postDataJSON())
       if (method === 'DELETE') data.rows = []
@@ -200,7 +201,26 @@ test('sortable headers show priority badges and send the full ordered query', as
       page: 1, sort: expected.map(([field, direction]) => ({ field, direction }))
     })
   }
+  await expect(page.locator('.gm-sort-priority')).toHaveCount(0)
+  const table = page.locator('.gm-table')
+  const top = () => table.evaluate(element => element.getBoundingClientRect().top)
+  const initialTop = await top()
+  let release!: () => void
+  const held = new Promise<void>(resolve => { release = resolve })
+  await page.route('**/api/employees/grid/query', async route => {
+    await held
+    await route.fallback()
+  }, { times: 1 })
+  await click('Last name', [['last_name', 'asc']])
+  try {
+    await expect(page.getByRole('progressbar')).toBeVisible()
+    await expect(page.getByRole('cell', { name: 'Anna', exact: true })).toBeVisible()
+    expect(await top()).toBe(initialTop)
+  } finally { release() }
+  await expect(page.locator('.gm-grid')).toHaveAttribute('aria-busy', 'false')
+  expect(await top()).toBe(initialTop)
   await expect(priority('Last name')).toHaveText('1')
+  await click('First name', [['last_name', 'asc'], ['first_name', 'asc']])
   await expect(priority('First name')).toHaveText('2')
   await expect(header('Email')).toHaveText('Email')
   await expect(header('Email').getByRole('button')).toHaveCSS('cursor', 'pointer')
@@ -237,10 +257,15 @@ test('quick filters keep focus across queries and combine text and date bounds',
   await text.fill('Bau')
   expect((await first).postDataJSON().filters).toEqual({ field: 'last_name', operator: 'containsFold', value: 'Bau' })
   await expect(text).toBeFocused()
-  await row.getByLabel('Filter Birth date from').fill('1990-01-01')
-  const second = page.waitForRequest(req => req.url().endsWith('/query') && req.postData()?.includes('"between"') === true)
-  await row.getByLabel('Filter Birth date to').fill('2000-12-31')
-  expect((await second).postDataJSON().filters.and).toContainEqual({ field: 'birth_date', operator: 'between', value: ['1990-01-01', '2000-12-31'] })
+  await row.getByLabel('Filter Birth date', { exact: true }).click()
+  const dates = page.locator('.v-date-picker [data-v-date]:visible')
+  const firstDay = await dates.nth(1).getAttribute('data-v-date')
+  const lastDay = await dates.nth(3).getAttribute('data-v-date')
+  await dates.nth(1).click()
+  await expect(page.getByRole('button', { name: 'Apply', exact: true })).toHaveCount(0)
+  const second = query()
+  await dates.nth(3).click()
+  expect((await second).postDataJSON().filters.and).toContainEqual({ field: 'birth_date', operator: 'between', value: [firstDay, lastDay] })
   await expect(row.getByRole('spinbutton', { name: 'Filter Department id' })).toBeVisible()
   await expect(row.getByRole('combobox', { name: 'Filter Status' })).toBeVisible()
   const cleared = query()
@@ -248,6 +273,40 @@ test('quick filters keep focus across queries and combine text and date bounds',
   expect((await cleared).postDataJSON().filters).toBeUndefined()
   await expect(row).toBeHidden()
   await expect(page.getByRole('button', { name: 'Quick filter', exact: true })).toHaveAttribute('aria-expanded', 'false')
+})
+
+test('date filters can require confirmation for an individual field', async ({ page }) => {
+  await mockDirectory(page, false)
+  await page.route('**/api/employees/grid/schema', async route => {
+    const schema = fixture<GridSchema>('schema')
+    schema.fields.find(field => field.id === 'birth_date')!.confirmDateFilter = true
+    await route.fulfill({ json: schema })
+  })
+  await page.reload()
+  await page.getByRole('button', { name: 'Quick filter', exact: true }).click()
+  await page.getByLabel('Filter Birth date', { exact: true }).click()
+  await page.getByRole('button', { name: 'Until', exact: true }).click()
+  const day = page.locator('.v-date-picker [data-v-date]:visible').first()
+  const cutoff = await day.getAttribute('data-v-date')
+  await day.click()
+  const request = page.waitForRequest(req => req.method() === 'POST' && req.url().endsWith('/query'))
+  await page.getByRole('button', { name: 'Apply', exact: true }).click()
+  expect((await request).postDataJSON().filters.or).toEqual(['eq', 'before'].map(operator => ({ field: 'birth_date', operator, value: cutoff })))
+})
+
+test('returning to a view restores its column filter in the first query', async ({ page }) => {
+  await mockDirectory(page, false, true, true)
+  await page.getByRole('button', { name: 'Quick filter', exact: true }).click()
+  const name = page.getByRole('textbox', { name: 'Filter Last name' })
+  await name.fill('Bau')
+  const apps = page.getByRole('group', { name: 'Applications' })
+  await apps.getByRole('button', { name: 'Projects' }).click()
+  await expect(page.getByRole('heading', { name: 'Projects', exact: true })).toBeVisible()
+  await expect(name).toBeHidden()
+  const firstQuery = page.waitForRequest(req => req.url().endsWith('/employees/query'))
+  await apps.getByRole('button', { name: 'Directory' }).click()
+  expect((await firstQuery).postDataJSON().filters).toEqual({ field: 'last_name', operator: 'containsFold', value: 'Bau' })
+  await expect(name).toHaveValue('Bau')
 })
 
 test('the app rail stays aligned when the contextual drawer closes and can switch applications', async ({ page }) => {

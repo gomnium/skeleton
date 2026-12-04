@@ -124,7 +124,7 @@ func TestPhase2HTTPAcceptance(t *testing.T) {
 	if body := send(guest, "GET", "/", "", 200); !strings.Contains(body, "Gomnium Skeleton") {
 		t.Fatal(body)
 	}
-	send(guest, "GET", "/api/employees?role=administrator", "", 401)
+	send(guest, "GET", "/api/employees/grid/list?role=administrator", "", 401)
 	send(guest, "POST", "/api/auth/login", `{"identifier":"employee","password":"invalid"}`, 401)
 	browsers := map[string]*http.Client{}
 	for _, role := range []string{"employee", "manager", "administrator"} {
@@ -136,7 +136,7 @@ func TestPhase2HTTPAcceptance(t *testing.T) {
 				t.Fatal("session not preserved", body)
 			}
 		}
-		schema := send(c, "GET", "/api/grids/employees/schema", "", 200)
+		schema := send(c, "GET", "/api/employees/grid/schema", "", 200)
 		if strings.Contains(schema, `"salary"`) != (role != "employee") || strings.Contains(schema, `"id":"create"`) != (role == "administrator") {
 			t.Fatal(role, schema)
 		}
@@ -146,32 +146,32 @@ func TestPhase2HTTPAcceptance(t *testing.T) {
 			rows = sqlmock.NewRows([]string{"id", "first_name", "last_name", "email", "status", "skills", "salary"}).AddRow(1, "Anna", "Bauer", "anna@example.test", "active", `[]`, "777.00")
 		}
 		mock.ExpectQuery(`SELECT .*LIMIT 11`).WillReturnRows(rows)
-		page := send(c, "GET", "/api/employees", "", 200)
+		page := send(c, "GET", "/api/employees/grid/list", "", 200)
 		if strings.Contains(page, `"salary"`) != (role != "employee") {
 			t.Fatal(role, page)
 		}
 		if role != "administrator" {
-			send(c, "POST", "/api/employees", `{"first_name":"X","last_name":"Y","email":"x@example.test"}`, 403)
-			send(c, "PATCH", "/api/employees/1", `{"salary":"1.00"}`, 403)
-			send(c, "DELETE", "/api/employees/1", "", 403)
+			send(c, "POST", "/api/employees/grid/create", `{"first_name":"X","last_name":"Y","email":"x@example.test"}`, 403)
+			send(c, "PATCH", "/api/employees/grid/record/id/1", `{"salary":"1.00"}`, 403)
+			send(c, "DELETE", "/api/employees/grid/record/id/1", "", 403)
 		}
 	}
 	admin := browsers["administrator"]
 	mock.ExpectBegin()
 	mock.ExpectQuery(`INSERT INTO "employees"`).WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(201))
 	mock.ExpectCommit()
-	send(admin, "POST", "/api/employees", `{"first_name":"New","last_name":"Person","email":"new@example.test","salary":"75.00"}`, 201)
+	send(admin, "POST", "/api/employees/grid/create", `{"first_name":"New","last_name":"Person","email":"new@example.test","salary":"75.00"}`, 201)
 	mock.ExpectBegin()
 	mock.ExpectQuery(`SELECT .*employees.*WHERE`).WillReturnRows(sqlmock.NewRows([]string{"id", "salary"}).AddRow(201, "75.00"))
 	mock.ExpectExec(`UPDATE "employees" SET .*salary`).WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectQuery(`SELECT .*employees.*WHERE`).WillReturnRows(sqlmock.NewRows([]string{"id", "salary"}).AddRow(201, "99.00"))
 	mock.ExpectCommit()
-	send(admin, "PATCH", "/api/employees/201", `{"salary":"99.00"}`, 200)
+	send(admin, "PATCH", "/api/employees/grid/record/id/201", `{"salary":"99.00"}`, 200)
 	mock.ExpectBegin()
 	mock.ExpectQuery(`SELECT .*employees.*WHERE`).WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(201))
 	mock.ExpectExec(`DELETE FROM "employees"`).WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectCommit()
-	send(admin, "DELETE", "/api/employees/201", "", 204)
+	send(admin, "DELETE", "/api/employees/grid/record/id/201", "", 204)
 	adminID := uuid.MustParse(ids["administrator"])
 	mock.ExpectBegin()
 	mock.ExpectQuery(`SELECT.*FOR UPDATE`).WithArgs(adminID).WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(adminID.String()))
@@ -180,7 +180,7 @@ func TestPhase2HTTPAcceptance(t *testing.T) {
 	mock.ExpectQuery(`SELECT.*gomnium_auth_users`).WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(adminID.String()))
 	mock.ExpectCommit()
 	send(admin, "POST", "/api/auth/logout", `{}`, 204)
-	send(admin, "GET", "/api/employees", "", 401)
+	send(admin, "GET", "/api/employees/grid/list", "", 401)
 	send(admin, "GET", "/api/auth/me", "", 401)
 	send(admin, "POST", "/api/auth/logout", `{}`, 401)
 }

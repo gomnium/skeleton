@@ -16,7 +16,7 @@ import (
 )
 
 func Plugin(s *server.Server, client *models.Client, sec *security.Runtime, size int) application.Plugin {
-	return application.Plugin{Entry: application.Entry{ID: "directory", API: 1}, AnyPermission: []string{"employees:read", "departments:read"}, Mount: func() (func() error, error) {
+	return application.Plugin{ApplicationOwned: true, Entry: application.Entry{ID: "directory", API: 1}, Pages: []application.Page{{MenuPosition: 10, MenuTitleKey: "grids.employees.title", MenuIcon: "people", MenuSection: "People", MenuSectionKey: "directory.people", ID: "employees", Title: "Employees", Permission: "employees:read", Grid: "employees"}, {MenuPosition: 20, MenuTitleKey: "grids.departments.title", MenuIcon: "building", MenuSection: "Organization", MenuSectionKey: "directory.organization", ID: "departments", Title: "Departments", Permission: "departments:read", Grid: "departments"}}, AnyPermission: []string{"employees:read", "departments:read"}, Mount: func() (func() error, error) {
 		es, err := services.NewEmployeeService(client)
 		if err != nil {
 			return nil, err

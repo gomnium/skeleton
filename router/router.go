@@ -53,7 +53,7 @@ func RegisterProjects(api *router.Group, d Dependencies, out *Actions) error {
 	return projects(api, d, out)
 }
 
-func bind(b *controller.Bindings, group *router.Group, owner, action, method, path string, fn controller.Func, middleware ...router.Middleware) (*controller.BoundAction, error) {
+func bind(b *controller.Bindings, group *router.Group, owner, action, method, path string, fn controller.Func, options router.RouteOptions) (*controller.BoundAction, error) {
 	bound, err := b.Bind(owner, action, fn, func(o *controller.Options) error {
 		o.RejectUnknownFields = true
 		o.StrictResponse = true
@@ -62,7 +62,15 @@ func bind(b *controller.Bindings, group *router.Group, owner, action, method, pa
 	if err != nil {
 		return nil, err
 	}
-	if err = bound.Handle(group, method, path, router.RouteOptions{Name: owner + "." + action, Middleware: middleware}); err != nil {
+	options.Wildcard = "/" + owner + "/grid/{grid...}"
+	options.Operation = action
+	switch action {
+	case "details", "edit", "delete":
+		options.Operation = "record"
+	}
+	options.Grid = owner
+	options.Name = owner + "." + action
+	if err = bound.Handle(group, method, path, options); err != nil {
 		return nil, err
 	}
 	return bound, nil

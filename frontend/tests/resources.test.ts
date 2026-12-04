@@ -14,9 +14,13 @@ test('employee adapter filters DTO, reuses relation routes, and omits incomplete
   const fields = ['email', 'department_id', 'updated_at'].map(id => writable(id))
   const record = { projects: { hasMore: true, items: [{ id: 7, name: 'Alpha' }] } }
   const ctx = { schema, mode: 'update' as const, fields, record }
-  assert.deepEqual(employeeForm(ctx, ['employees.projects:update']).fields.map(f => f.id), ['email', 'department_id'])
+  const partial = employeeForm(ctx, ['employees.projects:update'])
+  assert.deepEqual(partial.fields.map(f => f.id), ['email', 'department_id', 'projects'])
+  assert.equal(partial.fields[2].readOnly, true)
   record.projects.hasMore = false
-  assert.equal(employeeForm(ctx, []).fields.length, 2)
+  const locked = employeeForm(ctx, [])
+  assert.equal(locked.fields[2].readOnly, true)
+  assert.deepEqual(writeBody(locked.fields, {}, { projects: [] }, 'update'), {})
   const form = employeeForm(ctx, ['employees.projects:update'])
   assert.equal(form.fields[1].relation?.optionsRoute, 'employees.department_options')
   assert.deepEqual(form.record.project_ids, [7])
@@ -40,9 +44,11 @@ test('grid adapter uses actual schema, query, option, create, patch, delete and 
   await source.call('employees.create', { body: { first_name: 'A' } })
   await source.call('employees.edit', { row, body: { birth_date: null } })
   await source.call('employees.delete', { row })
-  assert.deepEqual(calls.map(([url, method]) => [method, url]), [['GET', '/api/grids/employees/schema'],
-    ['POST', '/api/grids/employees/query'], ['POST', '/api/grids/employees/options/projects'],
-    ['GET', '/api/employees/1'], ['POST', '/api/employees'], ['PATCH', '/api/employees/1'], ['DELETE', '/api/employees/1']])
+  assert.deepEqual(calls.map(([url, method]) => [method, url]), [['GET', '/api/employees/grid/schema'],
+    ['POST', '/api/employees/grid/query'], ['POST', '/api/employees/grid/project_options'],
+    ['GET', '/api/employees/grid/record/id/1'], ['POST', '/api/employees/grid/create'], ['PATCH', '/api/employees/grid/record/id/1'], ['DELETE', '/api/employees/grid/record/id/1']])
+  await source.viewSchema!('update')
+  assert.equal(calls.at(-1)?.[0], '/api/employees/grid/schema/view/update')
   assert.deepEqual(JSON.parse(String(calls[5][2])), { birth_date: null })
   assert.throws(() => source.call('employees.unsupported'))
   assert.equal(gridSource(client, resources[1]).supports('departments.edit'), false)

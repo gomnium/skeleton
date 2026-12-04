@@ -13,7 +13,7 @@ func Projects(pageSize int, client *models.Client, details *controller.BoundActi
 	}
 	var actions []grid.Action
 	if details != nil {
-		actions = []grid.Action{{ID: "details", LabelKey: "controllers.projects.actions.details", Placement: grid.RowPlacement, Enabled: true, Binding: details, Route: "projects.details"}}
+		actions = []grid.Action{{ID: "details", LabelKey: "actions.details", Placement: grid.RowPlacement, Enabled: true, Binding: details, Route: "projects.details"}}
 	}
 	return grid.New(grid.Config{
 		RowActionsPosition: "left",

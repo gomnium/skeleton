@@ -13,6 +13,7 @@ func Auth(r *router.Router, c *controller.AuthController) error {
 		access       router.AccessPolicy
 		fn           gc.Func
 	}{
+		{"POST", "/api/auth/testing", router.Secure, c.Login},
 		{"POST", "/api/auth/login", router.Public, c.Login},
 		// Public so invalid/expired sessions can still be destroyed. The handler
 		// obtains account authority only from authentication.From; SCS checks Origin.

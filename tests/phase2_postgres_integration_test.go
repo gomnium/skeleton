@@ -139,7 +139,7 @@ func TestPhase2PostgresAuthRBACAndCRUD(t *testing.T) {
 	}
 	browsers := map[string]*http.Client{}
 	guest := newClient()
-	if status, _ := send(guest, "GET", "/api/employees", ""); status != 401 {
+	if status, _ := send(guest, "GET", "/api/employees/grid/list", ""); status != 401 {
 		t.Fatal(status)
 	}
 	if status, _ := send(guest, "POST", "/api/auth/login", `{"identifier":"employee","password":"invalid"}`); status != 401 {
@@ -156,21 +156,21 @@ func TestPhase2PostgresAuthRBACAndCRUD(t *testing.T) {
 		if status != 200 || !strings.Contains(body, principals[role].User().ID) {
 			t.Fatal(status, body)
 		}
-		status, body = send(c, "GET", "/api/employees", "")
+		status, body = send(c, "GET", "/api/employees/grid/list", "")
 		if status != 200 || strings.Contains(body, `"salary"`) != (role != "employee") {
 			t.Fatal(role, status, body)
 		}
-		status, body = send(c, "POST", "/api/grids/employees/options/department", `{"pageSize":10}`)
+		status, body = send(c, "POST", "/api/employees/grid/department_options", `{"pageSize":10}`)
 		if status != 200 || !strings.Contains(body, "Engineering") {
 			t.Fatal(status, body)
 		}
 		if role != "administrator" {
-			status, _ = send(c, "POST", "/api/employees", `{"first_name":"X","last_name":"Y","email":"bad@example.test","salary":"42.00"}`)
+			status, _ = send(c, "POST", "/api/employees/grid/create", `{"first_name":"X","last_name":"Y","email":"bad@example.test","salary":"42.00"}`)
 			if status != 403 {
 				t.Fatal(role, status)
 			}
 			for _, body := range []string{`{"sort":[{"field":"salary","direction":"asc"}]}`, `{"filters":{"field":"salary","operator":"eq","value":"42.00"}}`} {
-				status, _ = send(c, "POST", "/api/grids/employees/query", body)
+				status, _ = send(c, "POST", "/api/employees/grid/query", body)
 				if status != 403 && status != 400 {
 					t.Fatal(role, status)
 				}
@@ -178,7 +178,7 @@ func TestPhase2PostgresAuthRBACAndCRUD(t *testing.T) {
 		}
 	}
 	c := browsers["administrator"]
-	status, body := send(c, "POST", "/api/employees", `{"first_name":"Phase","last_name":"Two","email":"phase2@example.test","salary":"99000.99","department_id":1,"project_ids":[1,2]}`)
+	status, body := send(c, "POST", "/api/employees/grid/create", `{"first_name":"Phase","last_name":"Two","email":"phase2@example.test","salary":"99000.99","department_id":1,"project_ids":[1,2]}`)
 	if status != 201 {
 		t.Fatal(status, body)
 	}
@@ -186,7 +186,7 @@ func TestPhase2PostgresAuthRBACAndCRUD(t *testing.T) {
 		ID int `json:"id"`
 	}
 	check(t, json.Unmarshal([]byte(body), &created))
-	path := "/api/employees/" + strconv.Itoa(created.ID)
+	path := "/api/employees/grid/record/id/" + strconv.Itoa(created.ID)
 	status, body = send(browsers["manager"], "GET", path, "")
 	if status != 200 || !strings.Contains(body, `"salary":"99000.99"`) {
 		t.Fatal(status, body)
@@ -264,10 +264,10 @@ func TestPhase2PostgresAuthRBACAndCRUD(t *testing.T) {
 	if record.Code != 401 {
 		t.Fatal("revoked session accepted", record.Code)
 	}
-	if status, _ := send(otherDevice, "GET", "/api/employees", ""); status != 401 {
+	if status, _ := send(otherDevice, "GET", "/api/employees/grid/list", ""); status != 401 {
 		t.Fatal("other device survived account logout", status)
 	}
-	if status, _ := send(c, "GET", "/api/employees", ""); status != 401 {
+	if status, _ := send(c, "GET", "/api/employees/grid/list", ""); status != 401 {
 		t.Fatal("cookie jar after logout", status)
 	}
 	if status, _ := send(c, "POST", "/api/auth/logout", `{}`); status != 401 {
@@ -303,18 +303,18 @@ func TestPhase2PostgresAuthRBACAndCRUD(t *testing.T) {
 	if status != 503 || strings.Contains(body, "private") {
 		t.Fatal(status, body)
 	}
-	if status, _ := send(failingClient, "GET", "/api/employees", ""); status != 401 {
+	if status, _ := send(failingClient, "GET", "/api/employees/grid/list", ""); status != 401 {
 		t.Fatal("failed browser deletion left usable revoked receipt", status)
 	}
 	targetURL = httpServer.URL
 	// Expired and random tokens must not resume, including across managers.
 	_, err = db.ExecContext(ctx, "UPDATE public.gomnium_auth_sessions SET expiry = now() - interval '1 second'")
 	check(t, err)
-	status, _ = send(browsers["manager"], "GET", "/api/employees", "")
+	status, _ = send(browsers["manager"], "GET", "/api/employees/grid/list", "")
 	if status != 401 {
 		t.Fatal("expired session", status)
 	}
-	query = httptest.NewRequest("GET", "/api/employees", nil)
+	query = httptest.NewRequest("GET", "/api/employees/grid/list", nil)
 	query.AddCookie(&http.Cookie{Name: "gomnium-dev", Value: auth.Random()})
 	record = httptest.NewRecorder()
 	secondBackend.Handler.ServeHTTP(record, query)

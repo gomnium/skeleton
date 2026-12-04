@@ -153,7 +153,7 @@ func TestPostgresPersistenceMigrationsAndHTTP(t *testing.T) {
 	check(t, app.Init(ctx))
 	b := backendOnRouter(t, client, app.Router())
 	check(t, app.Start(ctx))
-	for _, path := range []string{"/api/employees", "/health/live", "/health/ready"} {
+	for _, path := range []string{"/api/employees/grid/list", "/health/live", "/health/ready"} {
 		httpClient := http.Client{Timeout: 3 * time.Second}
 		response, e := httpClient.Get("http://" + app.Address() + path)
 		check(t, e)
@@ -163,7 +163,7 @@ func TestPostgresPersistenceMigrationsAndHTTP(t *testing.T) {
 		}
 	}
 	for _, resource := range []string{"employees", "departments", "projects"} {
-		for _, path := range []string{"/api/" + resource, "/api/" + resource + "/1", "/api/grids/" + resource + "/schema"} {
+		for _, path := range []string{"/api/" + resource + "/grid/list", "/api/" + resource + "/grid/record/id/1", "/api/" + resource + "/grid/schema"} {
 			w := httptest.NewRecorder()
 			b.Handler.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
 			if w.Code != 200 || strings.Contains(w.Body.String(), "salary") {
@@ -171,7 +171,7 @@ func TestPostgresPersistenceMigrationsAndHTTP(t *testing.T) {
 			}
 		}
 		w := httptest.NewRecorder()
-		req := httptest.NewRequest("POST", "/api/grids/"+resource+"/query", strings.NewReader(`{}`))
+		req := httptest.NewRequest("POST", "/api/"+resource+"/grid/query", strings.NewReader(`{}`))
 		req.Header.Set("Content-Type", "application/json")
 		b.Handler.ServeHTTP(w, req)
 		if w.Code != 200 {

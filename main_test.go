@@ -112,8 +112,9 @@ func TestComposedServerHTTPAndShutdown(t *testing.T) {
 	must(t, err)
 	sec, err := security.New(db, "http://127.0.0.1:8080", true)
 	must(t, err)
-	must(t, register(app, client, sec, cfg))
-	if err := register(app, client, sec, cfg); err == nil {
+	catalog := translationCatalog(sec, cfg)
+	must(t, register(app, client, sec, cfg, &catalog))
+	if err := register(app, client, sec, cfg, &catalog); err == nil {
 		t.Fatal("duplicate registration accepted")
 	}
 	h, err := app.Router().Finalize()
@@ -141,10 +142,10 @@ func TestComposedServerHTTPAndShutdown(t *testing.T) {
 		{"GET", "/assets/missing.js", "text/html", 404, ""},
 		{"GET", "/employees/42", "text/html", 200, "Gomnium Skeleton"},
 		{"GET", "/employees/42", "application/json", 404, ""},
-		{"POST", "/employees/42", "text/html", 403, ""},
+		{"POST", "/employees/42", "text/html", 404, ""},
 		{"GET", "/api/missing", "text/html", 404, ""},
-		{"GET", "/api/grids/employees/query", "text/html", 405, ""},
-		{"DELETE", "/api/employees/1", "text/html", 403, ""},
+		{"GET", "/api/employees/grid/query", "text/html", 405, ""},
+		{"DELETE", "/api/employees/grid/record/id/1", "text/html", 403, ""},
 		{"GET", "/api/settings/overview", "application/json", 401, ""},
 		{"GET", "/api/settings/scheduler", "application/json", 401, ""},
 		{"GET", "/health/live", "", 200, "alive"},
@@ -159,7 +160,7 @@ func TestComposedServerHTTPAndShutdown(t *testing.T) {
 	}
 	for _, resource := range []string{"employees", "departments", "projects"} {
 		w := httptest.NewRecorder()
-		h.ServeHTTP(w, httptest.NewRequest("GET", "/api/grids/"+resource+"/schema", nil))
+		h.ServeHTTP(w, httptest.NewRequest("GET", "/api/"+resource+"/grid/schema", nil))
 		if w.Code != 401 || strings.Contains(w.Body.String(), "salary") {
 			t.Fatal(w.Code, w.Body.String())
 		}
@@ -168,13 +169,13 @@ func TestComposedServerHTTPAndShutdown(t *testing.T) {
 		path, body string
 		status     int
 	}{
-		{"/api/employees/no", "", 400}, {"/api/employees/0", "", 400},
-		{"/api/grids/employees/query", `{"pageSize":11}`, 400},
-		{"/api/grids/employees/query", `{"sort":[{"field":"salary","direction":"asc"}]}`, 400},
-		{"/api/grids/employees/query", `{"filters":{"field":"status","operator":"eq","value":"deleted"}}`, 400},
-		{"/api/grids/employees/query", `{"filters":{"field":"skills","operator":"eq","value":"go"}}`, 400},
-		{"/api/grids/employees/query", `{"unknown":true}`, 400},
-		{"/api/grids/employees/options/department", `{"unexpected":true}`, 400},
+		{"/api/employees/grid/record/id/no", "", 400}, {"/api/employees/grid/record/id/0", "", 400},
+		{"/api/employees/grid/query", `{"pageSize":11}`, 400},
+		{"/api/employees/grid/query", `{"sort":[{"field":"salary","direction":"asc"}]}`, 400},
+		{"/api/employees/grid/query", `{"filters":{"field":"status","operator":"eq","value":"deleted"}}`, 400},
+		{"/api/employees/grid/query", `{"filters":{"field":"skills","operator":"eq","value":"go"}}`, 400},
+		{"/api/employees/grid/query", `{"unknown":true}`, 400},
+		{"/api/employees/grid/department_options", `{"unexpected":true}`, 400},
 	} {
 		method := "POST"
 		if tc.body == "" {
@@ -228,10 +229,53 @@ func TestApplicationPluginSelectionsMountOnlyTheirRoutes(t *testing.T) {
 			must(t, err)
 			sec, err := security.New(db, "http://127.0.0.1:8080", true)
 			must(t, err)
-			must(t, register(app, client, sec, cfg))
+			catalog := translationCatalog(sec, cfg)
+			must(t, register(app, client, sec, cfg, &catalog))
 			handler, err := app.Router().Finalize()
 			must(t, err)
-			for id, path := range map[string]string{"directory": "/api/grids/employees/schema", "projects": "/api/grids/projects/schema", "administration": "/api/settings/overview"} {
+			if tc.id == "reordered" {
+				paths := map[string]bool{}
+				gridPaths := map[string]bool{}
+				for _, route := range app.Router().Routes() {
+					if route.EndpointPermission() == "" {
+						continue
+					}
+					path := route.Pattern
+					if route.Wildcard != "" {
+						path = route.Wildcard
+						gridPaths[path] = true
+						url := strings.TrimSuffix(path, "{grid...}") + route.Operation
+						if strings.Contains(route.Pattern, "{id}") {
+							url += "/id/1"
+						}
+						rec := httptest.NewRecorder()
+						handler.ServeHTTP(rec, httptest.NewRequest(route.Method, url, nil))
+						if rec.Code != 401 && rec.Code != 403 {
+							t.Errorf("uncredentialed %s %s returned %d", route.Method, url, rec.Code)
+						}
+					}
+					paths[path] = true
+				}
+				for _, action := range []struct{ name, method, oldPath, newPath string }{
+					{"accounts.reset_password", "POST", "accounts/{id}/password", "accounts/reset-password/{id}"},
+					{"accounts.revoke", "POST", "accounts/{id}/revoke-sessions", "accounts/revoke-sessions/{id}"},
+					{"accounts.status", "PATCH", "accounts/{id}/status", "accounts/status/{id}"},
+					{"service_accounts.rotate", "POST", "service-accounts/{id}/rotate", "service-accounts/rotate/{id}"},
+					{"service_accounts.revoke", "POST", "service-accounts/{id}/revoke", "service-accounts/revoke/{id}"},
+				} {
+					route, err := app.Router().RouteByName(action.name)
+					must(t, err)
+					old := router.Route{Method: action.method, Pattern: "/api/administration/" + action.oldPath, Access: router.Secure}
+					if route.Wildcard != "" || route.Pattern != "/api/administration/"+action.newPath || route.EndpointPermission() != old.EndpointPermission() {
+						t.Errorf("wrong endpoint or grant for %s", action.name)
+					}
+				}
+				if len(gridPaths) != 6 {
+					t.Errorf("expected six mounted grid paths, got %v", gridPaths)
+				}
+				t.Logf("%d distinct secure paths, including %d wildcard grids", len(paths), len(gridPaths))
+			}
+			for id, path := range map[string]string{"directory": "/api/employees/grid/schema", "projects": "/api/projects/grid/schema", "administration": "/api/settings/overview"} {
 				rec := httptest.NewRecorder()
 				handler.ServeHTTP(rec, httptest.NewRequest("GET", path, nil))
 				want := 404

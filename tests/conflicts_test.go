@@ -26,7 +26,7 @@ func TestEmployeeDatabaseErrorsAreSafeAndNeverRetried(t *testing.T) {
 			t.Run(tc.state+"/"+stage, func(t *testing.T) {
 				b, mock := mockBackend(t)
 				failure := fmt.Errorf("driver wrapper: %w", &pgconn.PgError{Code: tc.state, Message: "private salary password SQL secret"})
-				method, path, body := "POST", "/api/employees", `{"first_name":"New","last_name":"Person","email":"new@example.test"}`
+				method, path, body := "POST", "/api/employees/grid/create", `{"first_name":"New","last_name":"Person","email":"new@example.test"}`
 				if stage == "begin" {
 					mock.ExpectBegin().WillReturnError(failure)
 				} else {
@@ -39,7 +39,7 @@ func TestEmployeeDatabaseErrorsAreSafeAndNeverRetried(t *testing.T) {
 						mock.ExpectQuery(`INSERT INTO "employees"`).WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(201))
 						mock.ExpectCommit().WillReturnError(failure)
 					case "delete":
-						method, path, body = "DELETE", "/api/employees/201", ""
+						method, path, body = "DELETE", "/api/employees/grid/record/id/201", ""
 						mock.ExpectQuery(`SELECT .*employees.*WHERE`).WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(201))
 						mock.ExpectExec(`DELETE FROM "employees"`).WillReturnError(failure)
 						mock.ExpectRollback()
