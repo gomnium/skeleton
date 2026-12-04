@@ -36,6 +36,9 @@ func Policy(a *rbac.Authorizer, resource string) (*grid.RBACPolicy, error) {
 	}
 	fields["salary"] = map[grid.Operation]string{}
 	if resource == "employees" {
+		for _, op := range []grid.Operation{grid.CreatePermission, grid.UpdatePermission} {
+			fields["projects"][op] = "employees.projects:" + string(op)
+		}
 		for _, op := range []grid.Operation{grid.Read, grid.CreatePermission, grid.UpdatePermission, grid.FilterPermission, grid.SortPermission} {
 			fields["salary"][op] = "employees.salary:" + string(op)
 		}

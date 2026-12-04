@@ -26,10 +26,10 @@ func TestListAndQueryEndpoints(t *testing.T) {
 					rows = sqlmock.NewRows([]string{"id", "name", "status", "start_date", "budget"}).AddRow(1, "Platform", "active", nil, "10000.01")
 				}
 				mock.ExpectQuery(`SELECT .*LIMIT`).WillReturnRows(rows)
-				path := "/api/" + resource
+				path := "/api/" + resource + "/grid/list"
 				body := ""
 				if method == "POST" {
-					path = "/api/grids/" + resource + "/query"
+					path = "/api/" + resource + "/grid/query"
 					body = `{}`
 				}
 				request := httptest.NewRequest(method, path, strings.NewReader(body))
@@ -53,7 +53,7 @@ func TestDetailEndpointsAndRelations(t *testing.T) {
 		mock.ExpectQuery(`SELECT COUNT.*projects.*employee_projects`).WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(2))
 		mock.ExpectQuery(`SELECT .*projects.*employee_projects.*LIMIT 100`).WillReturnRows(sqlmock.NewRows([]string{"id", "name", "status"}).AddRow(1, "Platform", "active").AddRow(2, "Portal", "planned"))
 		w := httptest.NewRecorder()
-		b.Handler.ServeHTTP(w, httptest.NewRequest("GET", "/api/employees/1", nil))
+		b.Handler.ServeHTTP(w, httptest.NewRequest("GET", "/api/employees/grid/record/id/1", nil))
 		if w.Code != 200 || !strings.Contains(w.Body.String(), `"birth_date":"1990-01-02"`) || !strings.Contains(w.Body.String(), `"total":2`) || strings.Contains(w.Body.String(), "salary") {
 			t.Fatal(w.Code, w.Body.String())
 		}
@@ -64,7 +64,7 @@ func TestDetailEndpointsAndRelations(t *testing.T) {
 		mock.ExpectQuery(`SELECT COUNT.*employees.*department_id`).WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
 		mock.ExpectQuery(`SELECT .*employees.*department_id.*LIMIT 100`).WillReturnRows(sqlmock.NewRows([]string{"id", "first_name", "last_name", "status"}).AddRow(1, "Anna", "Bauer", "active"))
 		w := httptest.NewRecorder()
-		b.Handler.ServeHTTP(w, httptest.NewRequest("GET", "/api/departments/1", nil))
+		b.Handler.ServeHTTP(w, httptest.NewRequest("GET", "/api/departments/grid/record/id/1", nil))
 		if w.Code != 200 || !strings.Contains(w.Body.String(), `"employees":{"hasMore":false`) || strings.Contains(w.Body.String(), "salary") {
 			t.Fatal(w.Code, w.Body.String())
 		}
@@ -75,7 +75,7 @@ func TestDetailEndpointsAndRelations(t *testing.T) {
 		mock.ExpectQuery(`SELECT COUNT.*employees.*employee_projects`).WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
 		mock.ExpectQuery(`SELECT .*employees.*employee_projects.*LIMIT 100`).WillReturnRows(sqlmock.NewRows([]string{"id", "first_name", "last_name", "status"}).AddRow(1, "Anna", "Bauer", "active"))
 		w := httptest.NewRecorder()
-		b.Handler.ServeHTTP(w, httptest.NewRequest("GET", "/api/projects/1", nil))
+		b.Handler.ServeHTTP(w, httptest.NewRequest("GET", "/api/projects/grid/record/id/1", nil))
 		if w.Code != 200 || !strings.Contains(w.Body.String(), `"budget":"90071992547.99"`) || strings.Contains(w.Body.String(), "salary") {
 			t.Fatal(w.Code, w.Body.String())
 		}
@@ -90,7 +90,7 @@ func TestControllerJSONValidationAndServiceDependencies(t *testing.T) {
 	}{
 		{`{`, "application/json", 400}, {`null`, "application/json", 400}, {`{} {}`, "application/json", 400}, {`{}`, "text/plain", 415},
 	} {
-		request := httptest.NewRequest("POST", "/api/grids/employees/query", strings.NewReader(tc.body))
+		request := httptest.NewRequest("POST", "/api/employees/grid/query", strings.NewReader(tc.body))
 		request.Header.Set("Content-Type", tc.media)
 		w := httptest.NewRecorder()
 		b.Handler.ServeHTTP(w, request)
@@ -108,7 +108,7 @@ func TestControllerJSONValidationAndServiceDependencies(t *testing.T) {
 	}
 	// All errors retain the Controller Problem contract.
 	w := httptest.NewRecorder()
-	b.Handler.ServeHTTP(w, httptest.NewRequest("GET", "/api/projects/invalid", nil))
+	b.Handler.ServeHTTP(w, httptest.NewRequest("GET", "/api/projects/grid/record/id/invalid", nil))
 	var problem map[string]any
 	check(t, json.Unmarshal(w.Body.Bytes(), &problem))
 	if problem["code"] != "invalid_id" {

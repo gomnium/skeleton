@@ -7,7 +7,6 @@ import (
 	"github.com/gomnium/gomnium/locale"
 	"github.com/gomnium/plugin-administration/backend/monitoringtext"
 	"io/fs"
-	"maps"
 	"path/filepath"
 	"strings"
 )
@@ -21,6 +20,10 @@ type dictionary struct {
 }
 
 func Source() (locale.State, error) {
+	return WithPlugins(monitoringtext.Import)
+}
+
+func WithPlugins(importLocales func(*locale.State) error) (locale.State, error) {
 	var config struct {
 		Default  string
 		Revision uint64
@@ -57,11 +60,7 @@ func Source() (locale.State, error) {
 			language.Fallback = config.Default
 		}
 		state.Languages[tag] = language
-		defaults := monitoringtext.Messages(tag)
-		if defaults != nil {
-			maps.Copy(defaults, dict.Messages)
-			dict.Messages = defaults
-		}
+
 		dictionaries[tag] = dict
 	}
 	sourceDict, ok := dictionaries[config.Default]
@@ -69,7 +68,18 @@ func Source() (locale.State, error) {
 		return locale.State{}, fmt.Errorf("missing default messages for %q", config.Default)
 	}
 	for key, text := range sourceDict.Messages {
-		d := locale.Descriptor{Key: key, SourceLanguage: config.Default, Source: locale.Forms{Other: text}, Origin: locale.Application, Owner: "directory", Public: true}
+		d := locale.Descriptor{Key: key, SourceLanguage: config.Default, Source: locale.Forms{Other: text}, Origin: locale.Application, Owner: "directory", Public: true, External: true}
+		parts := strings.Split(key, ".")
+		switch parts[0] {
+		case "actions":
+			d.Origin, d.Owner = locale.System, "common"
+		case "ui":
+			d.Origin, d.Owner = locale.System, "gomnium"
+		case "models":
+			d.Origin, d.Owner = locale.Model, parts[1]
+		case "controllers":
+			d.Origin, d.Owner = locale.Controller, parts[1]
+		}
 		state.Messages[key] = locale.Message{Descriptor: d, Revision: d.Revision()}
 	}
 	for tag, dict := range dictionaries {
@@ -84,6 +94,9 @@ func Source() (locale.State, error) {
 			forms := locale.Forms{Other: text}
 			state.Translations[locale.Pair{Key: key, Language: tag}] = locale.Translation{Key: key, Language: tag, Status: locale.Published, Revision: msg.Revision, PublishedRevision: msg.Revision, Content: forms, Published: forms}
 		}
+	}
+	if err := importLocales(&state); err != nil {
+		return locale.State{}, err
 	}
 	return state, nil
 }

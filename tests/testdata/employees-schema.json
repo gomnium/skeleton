@@ -1,7 +1,7 @@
 {
   "rowKey": true,
   "version": "1",
-  "schemaVersion": "56fd8abcbbdd5974b99c40bc1f8b1d5bb5c173e5e67a7ac155eed977ba23b77c",
+  "schemaVersion": "fd8df430d5818aa0143381d2493e7b479bdbb50a42f7694ecb53d29a90734bcc",
   "grid": {
     "id": "employees",
     "title": "Employees",
@@ -41,10 +41,6 @@
         "asc",
         "desc"
       ],
-      "defaultSort": {
-        "direction": "asc",
-        "priority": 2
-      },
       "filterable": true,
       "filterOperators": [
         "eq",
@@ -102,10 +98,6 @@
         "asc",
         "desc"
       ],
-      "defaultSort": {
-        "direction": "asc",
-        "priority": 1
-      },
       "filterable": true,
       "filterOperators": [
         "eq",
@@ -441,20 +433,11 @@
     "skills",
     "department_id"
   ],
-  "defaultSort": [
-    {
-      "field": "last_name",
-      "direction": "asc"
-    },
-    {
-      "field": "first_name",
-      "direction": "asc"
-    }
-  ],
+  "defaultSort": [],
   "actions": [
     {
       "id": "details",
-      "labelKey": "controllers.employees.actions.details",
+      "labelKey": "actions.details",
       "placement": "row",
       "route": "employees.details",
       "enabled": true

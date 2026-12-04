@@ -29,6 +29,10 @@ func detailError(err error) error {
 	if errors.Is(err, rbac.ErrDenied) || errors.Is(err, grid.ErrDenied) {
 		return &gc.HTTPError{Status: 403, Code: "forbidden"}
 	}
+	var required *grid.RequiredFieldError
+	if errors.As(err, &required) {
+		return &gc.HTTPError{Status: 422, Code: "required_field", Message: required.Error()}
+	}
 	if errors.Is(err, services.ErrValidation) || ent.IsValidationError(err) {
 		return &gc.HTTPError{Status: 422, Code: "invalid_fields"}
 	}

@@ -16,17 +16,17 @@ export function employeeDeleteMessage({ values }: GridRow, t: Translate): string
 
 interface DirectoryResource extends Resource { detailRoute: string }
 export const resources: DirectoryResource[] = ['employees', 'departments', 'projects'].map(id => {
-  const base = '/api/' + id
-  const item = (row: GridRow) => base + '/' + recordId(row)
+  const base = '/api/' + id + '/grid'
+  const item = (row: GridRow) => base + '/record/id/' + recordId(row)
   const routes: Record<string, Binding> = { [id + '.details']: { method: 'GET', path: item } }
   if (id === 'employees') Object.assign(routes, {
-    'employees.create': { method: 'POST', path: base },
+    'employees.create': { method: 'POST', path: base + '/create' },
     'employees.edit': { method: 'PATCH', path: item },
     'employees.delete': { method: 'DELETE', path: item },
-    'employees.department_options': { method: 'POST', path: '/api/grids/employees/options/department' },
-    'employees.project_options': { method: 'POST', path: '/api/grids/employees/options/projects' }
+    'employees.department_options': { method: 'POST', path: base + '/department_options' },
+    'employees.project_options': { method: 'POST', path: base + '/project_options' }
   } satisfies Record<string, Binding>)
-  return { id, routes, detailRoute: id + '.details' }
+  return { id, base, viewSchemas: true, routes, detailRoute: id + '.details' }
 })
 
 function relationOption(item: unknown): Option | undefined {
@@ -53,7 +53,10 @@ export function employeeForm({ fields, record, mode, schema }: FormContext, perm
   const department = byId.get('department')
   const writable: GridField[] = fields.filter(f => employeeInputs.has(f.id)).map(f => {
     if (f.id === 'email') return { ...f, inputType: 'email' }
-    if (f.id !== 'department_id' || !department?.relation?.optionsRoute) return f
+    if (f.id !== 'department_id' || !department) return f
+    if (f.readOnly && Object.hasOwn(record, 'department')) return { ...department, readOnly: true }
+    f = { ...f, required: f.required || department.roleRequired?.[mode] }
+    if (!department.relation?.optionsRoute) return f
     const selected = relationOption(record.department)
     return { ...f, label: department.label, labelKey: department.labelKey, relation: department.relation, selections: selected ? [selected] : [] }
   })
@@ -61,8 +64,15 @@ export function employeeForm({ fields, record, mode, schema }: FormContext, perm
   const options = mode === 'create' ? [] : projectOptions(record.projects)
   if (permissions.includes('employees.projects:' + mode) && projects?.relation?.optionsRoute && options) {
     draftRecord.project_ids = options.map(o => o.value)
-    writable.push({ id: 'project_ids', type: 'relation', label: projects.label, labelKey: projects.labelKey, views: { [mode]: true },
+    writable.push({ id: 'project_ids', required: projects.required || projects.roleRequired?.[mode], type: 'relation', label: projects.label, labelKey: projects.labelKey, views: { [mode]: true },
       relation: projects.relation, selections: options })
+  }
+  if (mode === 'update') {
+    for (const relation of [department, projects]) {
+      if (!relation || !(relation.views.detail || relation.views.table) || !Object.hasOwn(record, relation.id)) continue
+      const input = relation.id === 'department' ? 'department_id' : 'project_ids'
+      if (!writable.some(f => f.id === relation.id || f.id === input)) writable.push({ ...relation, readOnly: true })
+    }
   }
   return { fields: writable, record: draftRecord }
 }

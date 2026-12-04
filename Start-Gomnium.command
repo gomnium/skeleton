@@ -40,6 +40,7 @@ if /usr/sbin/lsof -nP -iTCP:"$port" -sTCP:LISTEN >/dev/null; then
 fi
 
 state="${GOMNIUM_MAC_STATE_DIR:-$HOME/Library/Application Support/Gomnium Skeleton/local-dev}"
+export GOMNIUM_UPTIME_CONFIG="${GOMNIUM_UPTIME_CONFIG:-$state/uptime.json}"
 mkdir -p "$state"
 chmod 700 "$state"
 # macOS shlock acquires the lock atomically and reclaims it after a dead launcher.
@@ -117,7 +118,9 @@ if "$dev"; then
   sed '/^env_files =/d' .air.toml > tmp/air-local.toml
   (cd frontend && exec node node_modules/vite/bin/vite.js) &
   vite_pid=$!
-  ./tmp/bin/air -c tmp/air-local.toml &
+  # Apply embedded migrations to the private dev database on every rebuild.
+  ./tmp/bin/air -c tmp/air-local.toml \
+    --build.cmd 'go build -o ./tmp/gomnium-skeleton . && ./tmp/gomnium-skeleton migrate' &
 else
   "$state/gomnium-skeleton" serve &
 fi

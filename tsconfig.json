@@ -1,0 +1,7 @@
+{
+  "extends": "./frontend/tsconfig.json",
+  "compilerOptions": {
+    "paths": { "@gomnium/vue": ["../vue/src/index.ts"] }
+  },
+  "include": ["extensions/*/frontend/vue/**/*.ts", "extensions/*/frontend/vue/**/*.vue"]
+}

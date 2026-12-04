@@ -18,9 +18,9 @@ func Departments(pageSize int, client *models.Client, details *controller.BoundA
 		Columns: []string{"name", "active", "description"},
 		Fields: []grid.FieldOptions{
 			{ID: "id", Sortable: grid.Bool(false)},
-			{ID: "name", DefaultSort: &grid.DefaultSort{Direction: grid.Asc, Priority: 1}, Searchable: grid.Bool(true)},
+			{ID: "name", Searchable: grid.Bool(true)},
 			{ID: "description", Sortable: grid.Bool(false)},
 		},
-		Actions: []grid.Action{{ID: "details", LabelKey: "controllers.departments.actions.details", Placement: grid.RowPlacement, Enabled: true, Binding: details, Route: "departments.details"}},
+		Actions: []grid.Action{{ID: "details", LabelKey: "actions.details", Placement: grid.RowPlacement, Enabled: true, Binding: details, Route: "departments.details"}},
 	}, source)
 }

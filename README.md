@@ -281,14 +281,19 @@ Clients use HTTP status first. No raw database errors are returned.
 | POST | `/api/auth/login` | Public, exact Origin; `{identifier,password}`, 204 |
 | POST | `/api/auth/logout` | Exact Origin; trusted principal: account-wide logout 204; invalid/expired: local cleanup and 401; failure: 503 |
 | GET | `/api/auth/me` | Authenticated ID and current effective permission keys |
-| GET | `/api/{employees,departments,projects}` | Secure bounded Grid page |
-| GET | `/api/{resource}/{id}` | Secure approved detail projection |
-| GET | `/api/grids/{resource}/schema` | Secure authorized Grid schema |
-| POST | `/api/grids/{resource}/query` | Secure bounded query, exact Origin |
-| POST | `/api/grids/employees/options/{department,projects}` | Secure bounded options |
-| POST | `/api/employees` | `employees:create`, strict DTO; 201 `{version,id}` |
-| PATCH | `/api/employees/{id}` | `employees:update`, strict DTO; 200 `{version,id}` |
-| DELETE | `/api/employees/{id}` | `employees:delete`; 204 |
+| GET | `/api/{employees,departments,projects}/grid/list` | Secure bounded Grid page |
+| GET | `/api/{resource}/grid/record/id/{id}` | Secure approved detail projection |
+| GET | `/api/{resource}/grid/schema` | Secure authorized Grid schema |
+| POST | `/api/{resource}/grid/query` | Secure bounded query, exact Origin |
+| POST | `/api/employees/grid/{department_options,project_options}` | Secure bounded options |
+| POST | `/api/employees/grid/create` | `employees:create`, strict DTO; 201 `{version,id}` |
+| PATCH | `/api/employees/grid/record/id/{id}` | `employees:update`, strict DTO; 200 `{version,id}` |
+| DELETE | `/api/employees/grid/record/id/{id}` | `employees:delete`; 204 |
+
+The directory and project grids share one wildcard route per resource. GET on
+`schema` returns the table view. GET on `schema/view/{detail,create,update}`
+requests the corresponding field projection. Role grants continue to refer to
+individual operations and HTTP methods within each wildcard.
 
 CRUD adds field checks after resource authorization. Missing/invalid session is
 401, insufficient permission 403, malformed JSON/ID/query 400, invalid fields or

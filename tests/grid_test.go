@@ -54,7 +54,7 @@ func TestGridMetadataAndSecurity(t *testing.T) {
 	if len(types) > 0 {
 		t.Fatal("missing metadata", types)
 	}
-	if !slices.Equal(schema.DefaultSort, []grid.Sort{{Field: "last_name", Direction: grid.Asc}, {Field: "first_name", Direction: grid.Asc}}) {
+	if len(schema.DefaultSort) != 0 {
 		t.Fatal(schema.DefaultSort)
 	}
 	if len(schema.Actions) != 1 || schema.Actions[0].ID != "details" || !schema.Actions[0].Enabled {
@@ -82,7 +82,7 @@ func TestGridPaginationExecutesBoundedSQL(t *testing.T) {
 				page = 1
 			}
 			mock.ExpectQuery(`SELECT COUNT`).WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(tc.total))
-			sql := `SELECT .*ORDER BY .*last_name.*first_name.*id.*LIMIT 11`
+			sql := `SELECT .*ORDER BY .*id.*LIMIT 11`
 			if page > 1 {
 				sql += fmt.Sprintf(` OFFSET %d`, (page-1)*10)
 			}
@@ -199,13 +199,13 @@ func TestHTTPErrorDoesNotExposeDatabaseCause(t *testing.T) {
 	b, mock := mockBackend(t)
 	mock.ExpectQuery(`SELECT .*employees.*WHERE`).WillReturnError(errors.New("password=private sql error"))
 	w := httptest.NewRecorder()
-	b.Handler.ServeHTTP(w, httptest.NewRequest("GET", "/api/employees/1", nil))
+	b.Handler.ServeHTTP(w, httptest.NewRequest("GET", "/api/employees/grid/record/id/1", nil))
 	if w.Code != 500 || strings.Contains(w.Body.String(), "private") {
 		t.Fatal(w.Code, w.Body.String())
 	}
 	mock.ExpectQuery(`SELECT .*employees.*WHERE`).WillReturnRows(sqlmock.NewRows([]string{"id"}))
 	w = httptest.NewRecorder()
-	b.Handler.ServeHTTP(w, httptest.NewRequest("GET", "/api/employees/999999", nil))
+	b.Handler.ServeHTTP(w, httptest.NewRequest("GET", "/api/employees/grid/record/id/999999", nil))
 	if w.Code != 404 {
 		t.Fatal(w.Code, w.Body.String())
 	}

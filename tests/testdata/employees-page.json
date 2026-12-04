@@ -10,7 +10,7 @@
   ],
   "version": "1",
   "gridId": "employees",
-  "schemaVersion": "56fd8abcbbdd5974b99c40bc1f8b1d5bb5c173e5e67a7ac155eed977ba23b77c",
+  "schemaVersion": "fd8df430d5818aa0143381d2493e7b479bdbb50a42f7694ecb53d29a90734bcc",
   "rows": [
     {
       "key": "g1:[[\"integer\",\"1\"]]",
@@ -224,21 +224,12 @@
   "applied": {
     "page": 1,
     "pageSize": 10,
-    "sort": [
-      {
-        "field": "last_name",
-        "direction": "asc"
-      },
-      {
-        "field": "first_name",
-        "direction": "asc"
-      }
-    ]
+    "sort": []
   },
   "actions": [
     {
       "id": "details",
-      "labelKey": "controllers.employees.actions.details",
+      "labelKey": "actions.details",
       "placement": "row",
       "route": "employees.details",
       "enabled": true

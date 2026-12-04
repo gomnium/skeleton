@@ -98,6 +98,6 @@ func NewWithInactivityDefault(db *sql.DB, origin string, development bool, days 
 	return r, nil
 }
 
-func (r *Runtime) AccountGrid(size int, detail, edit *controller.BoundAction) (*grid.Grid, error) {
-	return r.AccountDirectory.Grid(r.Authorizer, size, detail, edit)
+func (r *Runtime) AccountGrid(size int, detail, edit, create *controller.BoundAction) (*grid.Grid, error) {
+	return r.AccountDirectory.Grid(r.Authorizer, size, detail, edit, create)
 }

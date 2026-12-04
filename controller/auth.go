@@ -12,6 +12,7 @@ import (
 
 	"github.com/gomnium/gomnium/application"
 	"github.com/gomnium/gomnium/auth"
+	"github.com/gomnium/gomnium/auth/apikey"
 	"github.com/gomnium/gomnium/auth/middleware/authentication"
 	"github.com/gomnium/gomnium/auth/rbac"
 	gc "github.com/gomnium/gomnium/controller"
@@ -72,7 +73,21 @@ func (c *AuthController) Current(ctx *gc.Context) error {
 		return &gc.HTTPError{Status: 401, Code: "unauthenticated"}
 	}
 	keys := security.PermissionKeys()
-	if c.Applications != nil {
+	var routes map[string][]application.Page
+	browser := p.Session().Key.Provider != apikey.Provider
+	if c.Applications != nil && browser {
+		if c.Security.Navigation.DB != nil {
+			var err error
+			routes, err = c.Security.Navigation.Pages(ctx.Request.Context(), c.Applications.Pages())
+			if err != nil {
+				return detailError(err)
+			}
+			for _, pages := range routes {
+				for _, page := range pages {
+					keys = append(keys, page.Grant)
+				}
+			}
+		}
 		keys = append(keys, c.Applications.Permissions()...)
 		slices.Sort(keys)
 		keys = slices.Compact(keys)
@@ -101,6 +116,21 @@ func (c *AuthController) Current(ctx *gc.Context) error {
 		response["preferences"] = prefs
 	}
 	if c.Applications != nil {
+		if !browser {
+			response["pages"] = map[string][]application.Page{}
+			response["applications"] = []application.Entry{}
+			return ctx.JSON(200, response)
+		}
+		if routes == nil {
+			routes = c.Applications.VisiblePages(granted)
+		} else {
+			for app, pages := range routes {
+				routes[app] = slices.DeleteFunc(pages, func(page application.Page) bool {
+					return !slices.Contains(granted, page.Grant) || (app != application.StandalonePages && !slices.Contains(granted, page.Permission))
+				})
+			}
+		}
+		response["pages"] = routes
 		response["applications"] = c.Applications.Visible(granted)
 	}
 	return ctx.JSON(200, response)

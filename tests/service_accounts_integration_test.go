@@ -221,4 +221,104 @@ func TestPostgresAPIKeys(t *testing.T) {
 	if again.Account.Status != "expired" {
 		t.Fatalf("incorrect status %q", again.Account.Status)
 	}
+	live, err := rt.APIKeys.Rotate(ctx, admin, issued.ID, 7)
+	check(t, err)
+	if err := rt.APIKeys.Delete(ctx, employee, issued.ID); !errors.Is(err, rbac.ErrDenied) {
+		t.Fatalf("unprivileged delete: %v", err)
+	}
+	record, err = rt.APIKeys.Admit(ctx, live.Token, route)
+	check(t, err)
+	check(t, rt.APIKeys.Delete(ctx, admin, issued.ID))
+	assertStatus(live.Token, "GET", "/api/items/1", 401)
+	if _, err := rt.Service.Resume(ctx, record); err == nil {
+		t.Fatal("deleted service account receipt resumed")
+	}
+	if _, err := rt.APIKeys.Report(ctx, admin, issued.ID); !errors.Is(err, apikey.ErrNotFound) {
+		t.Fatalf("deleted account report: %v", err)
+	}
+	if err := rt.APIKeys.Delete(ctx, admin, issued.ID); !errors.Is(err, apikey.ErrNotFound) {
+		t.Fatalf("repeated delete: %v", err)
+	}
+
+}
+
+func TestUnnamedEndpointGrants(t *testing.T) {
+	ctx := t.Context()
+	db := postgresFixture(t)
+	runners, err := security.Migrations(db)
+	check(t, err)
+	for _, runner := range runners {
+		_, err = runner.Up(ctx)
+		check(t, err)
+	}
+	rt, err := security.New(db, "https://app.example", true)
+	check(t, err)
+	passwords := map[string]string{}
+	for _, role := range []string{"employee", "manager", "administrator"} {
+		passwords[role] = auth.Random() + auth.Random()
+		t.Setenv("GOMNIUM_DEMO_"+strings.ToUpper(role)+"_PASSWORD", passwords[role])
+		t.Setenv("GOMNIUM_DEMO_"+strings.ToUpper(role)+"_LOGIN", role)
+	}
+	check(t, rt.SeedDevelopment(ctx, db))
+	login := func(role string) auth.Principal {
+		p, e := rt.Service.Authenticate(ctx, rt.Local, auth.Credentials{Identifier: role, Password: passwords[role]})
+		check(t, e)
+		return p
+	}
+	admin, employee := login("administrator"), login("employee")
+	r, err := router.New("stdlib", stdlib.Options{})
+	check(t, err)
+	check(t, r.UseMatched(rt.Authentication.Middleware))
+	check(t, r.SetGuard(rt.Authorization.EndpointGuard(rt.Authentication)))
+	handler := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(204) })
+	const path = "/api/auth/testing"
+	check(t, r.Handle("POST", path, handler, router.RouteOptions{Access: router.Secure}))
+	check(t, r.Handle("GET", path, handler, router.RouteOptions{Access: router.Secure}))
+	check(t, r.POST("/login", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		check(t, rt.Browser.Establish(r.Context(), employee))
+		w.WriteHeader(204)
+	})))
+	check(t, rt.PolicyStore.RegisterEndpoints(ctx, r.Routes(), nil))
+	h, err := r.Finalize()
+	check(t, err)
+	serve := rt.Browser.Middleware(h)
+	request := func(method, path string, cookie *http.Cookie) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, "https://app.example"+path, nil)
+		req.Header.Set("Origin", "https://app.example")
+		if cookie != nil {
+			req.AddCookie(cookie)
+		}
+		w := httptest.NewRecorder()
+		serve.ServeHTTP(w, req)
+		return w
+	}
+	cookie := request("POST", "/login", nil).Result().Cookies()[0]
+	expect := func(method string, expected int) {
+		t.Helper()
+		if w := request(method, path, cookie); w.Code != expected {
+			t.Fatalf("%s: got %d want %d", method, w.Code, expected)
+		}
+	}
+	expect("POST", 403)
+	inventory, err := rt.PolicyStore.Catalog(ctx, admin)
+	check(t, err)
+	var roleID, keyID uuid.UUID
+	for _, role := range inventory.Roles {
+		if role.Key == "employee" {
+			roleID = role.ID
+		}
+	}
+	registered, err := r.RouteByPattern("POST", path)
+	check(t, err)
+	for _, p := range inventory.Permissions {
+		if p.Key == registered.EndpointPermission() {
+			keyID = p.ID
+		}
+	}
+	check(t, rt.PolicyStore.GrantPermission(ctx, admin, roleID, keyID))
+	expect("POST", 204)
+	expect("GET", 403)
+	check(t, rt.PolicyStore.RevokePermission(ctx, admin, roleID, keyID))
+	check(t, rt.PolicyStore.RegisterEndpoints(ctx, r.Routes(), nil))
+	expect("POST", 403)
 }

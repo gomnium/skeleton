@@ -2,7 +2,8 @@ import { createApp, watch } from 'vue'
 import { createVuetify } from 'vuetify'
 import { aliases, mdi } from 'vuetify/iconsets/mdi-svg'
 import 'vuetify/styles'
-import '@gomnium/vue/style.css'
+// In development the Vue plugin loads each component's styles from its source.
+if (import.meta.env.PROD) void import('@gomnium/vue/style.css')
 import type { en } from 'vuetify/locale'
 import { createGomniumLocale, createGomniumNotifications, createGomniumPreferences, matchLanguage } from '@gomnium/vue'
 import { createTranslator, loadPublication } from '../../gomnium/locale/client/locale.mjs'

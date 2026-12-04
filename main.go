@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/gomnium/gomnium/locale"
+	_ "github.com/gomnium/gomnium/locale/libretranslate"
 	"github.com/gomnium/skeleton/locales"
 	"log"
 	"os"
@@ -129,20 +130,54 @@ func run(ctx context.Context, args []string) (result error) {
 		app.Logger().Info("development seed ready", "departments", 8, "employees", 100, "projects", 20)
 		return nil
 	}
-	if err = register(app, client, securityRuntime, cfg); err != nil {
+	if err = administration.ImportUptime(ctx, db, cfg.App.Environment == "development"); err != nil {
+		return fmt.Errorf("initialize uptime checks: %w", err)
+	}
+	catalog := translationCatalog(securityRuntime, cfg)
+	catalog.ProviderDB = db
+	if name := os.Getenv("SKELETON_TRANSLATION_PROVIDER"); name != "" {
+		opts := map[string]any{"endpoint": os.Getenv("SKELETON_TRANSLATION_ENDPOINT"), "api_key": os.Getenv("SKELETON_TRANSLATION_API_KEY")}
+		catalog.Provider, err = locale.NewProvider(name, opts)
+		if err != nil {
+			return fmt.Errorf("initialize translation provider: %w", err)
+		}
+	}
+	if err = register(app, client, securityRuntime, cfg, &catalog); err != nil {
 		return err
+	}
+	definitions, err := app.ApplicationPermissionDefinitions()
+	if err != nil {
+		return err
+	}
+	if err = securityRuntime.PolicyStore.RegisterDefinitions(ctx, definitions); err != nil {
+		return err
+	}
+	if err = securityRuntime.PolicyStore.RegisterEndpoints(ctx, app.Router().Routes(), []string{
+		"GET /api/auth/me", "PUT /api/auth/me/preferences", "GET /api/administration/menu", "GET /api/administration/service-accounts/capabilities",
+	}); err != nil {
+		return err
+	}
+	if err = securityRuntime.Navigation.SyncPages(ctx, app.ApplicationPages()); err != nil {
+		return fmt.Errorf("register frontend routes: %w", err)
+	}
+	if err = catalog.Initialize(ctx, app.LocaleDescriptors()); err != nil {
+		return fmt.Errorf("initialize translations: %w", err)
 	}
 	return app.Run(ctx) // Native SIGINT/SIGTERM, request drain and owned cleanup.
 }
 
-func register(app *server.Server, client *models.Client, securityRuntime *security.Runtime, cfg server.Config) error {
+func translationCatalog(securityRuntime *security.Runtime, cfg server.Config) administration.Translations {
+	return administration.Translations{Editor: locale.Editor{Store: securityRuntime.LocaleStore}, Source: locales.Source, Directory: filepath.Join(cfg.HTTP.SPA.Directory, "assets", "locales", "live")}
+}
+
+func register(app *server.Server, client *models.Client, securityRuntime *security.Runtime, cfg server.Config, catalog *administration.Translations) error {
 	if securityRuntime == nil {
 		return errors.New("authentication required")
 	}
 	if err := app.Router().UseMatched(securityRuntime.Authentication.BrowserOrAPIKeys(securityRuntime.Browser.Middleware, securityRuntime.APIKeys)); err != nil {
 		return err
 	}
-	if err := app.Router().SetGuard(securityRuntime.Authentication); err != nil {
+	if err := app.Router().SetGuard(securityRuntime.Authorization.EndpointGuard(securityRuntime.Authentication)); err != nil {
 		return err
 	}
 	// Existing host configurations may still name the former Settings plugin.
@@ -152,21 +187,25 @@ func register(app *server.Server, client *models.Client, securityRuntime *securi
 			enabled[i] = "administration"
 		}
 	}
-	apps, err := application.New(enabled,
+	var apps *application.Registry
+	var err error
+	catalog.Source = func() (locale.State, error) { return locales.WithPlugins(apps.ImportLocales) }
+	apps, err = application.New(enabled,
 		directory.Plugin(app, client, securityRuntime, cfg.Grid.PageSize),
 		projects.Plugin(app, client, securityRuntime, cfg.Grid.PageSize),
-		administration.WithManagement(administration.Administration(app, cfg, securityRuntime.Authorization.Require(administration.ReadPermission), securityRuntime.AccountAdmin, securityRuntime.AccountGrid, securityRuntime.APIKeys), app, securityRuntime.PolicyStore, securityRuntime.Navigation, securityRuntime.Authorizer, security.Management, securityRuntime.Authorization.Require(security.Management), administration.Translations{Editor: locale.Editor{Store: securityRuntime.LocaleStore}, Source: locales.Source, Directory: filepath.Join(cfg.HTTP.SPA.Directory, "assets", "locales", "live")}),
+		administration.WithManagement(administration.AdministrationWithDatabaseUptime(app, cfg, securityRuntime.Authorizer, security.Management, securityRuntime.Authorization.Require(administration.ReadPermission), securityRuntime.Authorization.Require(security.Management), securityRuntime.AccountAdmin, securityRuntime.AccountGrid, securityRuntime.APIKeys, administration.FieldReviewAttention(app, securityRuntime.Navigation.DB)), app, securityRuntime.PolicyStore, securityRuntime.Navigation, securityRuntime.Authorizer, security.Management, securityRuntime.Authorization.Require(security.Management), *catalog),
 	)
 	if err != nil {
 		return err
 	}
+	app.SetApplications(apps)
 	if err := approuter.Auth(app.Router(), &appcontroller.AuthController{Security: securityRuntime, Applications: apps, PublicDirectory: cfg.HTTP.SPA.Directory}); err != nil {
 		return err
 	}
 	if err := registerLocalDemo(app.Router(), cfg); err != nil {
 		return err
 	}
-	return apps.Mount()
+	return apps.MountWithRouter(app.Router())
 }
 
 func main() {
