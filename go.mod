@@ -7,8 +7,8 @@ require (
 	entgo.io/ent v0.14.6
 	github.com/DATA-DOG/go-sqlmock v1.5.2
 	github.com/alexedwards/scs/v2 v2.9.0
-	github.com/gomnium/gomnium v0.0.0
-	github.com/gomnium/plugin-administration v0.0.0-20261203160042-5de4d617e364
+	github.com/gomnium/gomnium v0.0.0-20261205114201-7a3c9d7b925a
+	github.com/gomnium/plugin-administration v0.0.0-20261205114526-fcf4b56899b3
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.11.0
 	github.com/testcontainers/testcontainers-go v0.44.0
