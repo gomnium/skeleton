@@ -4,6 +4,7 @@ x-app: &app
   image: "${APP_IMAGE:-gomnium-skeleton:local}"
   environment:
     DATABASE_URL: "postgres://skeleton:${POSTGRES_PASSWORD:-skeleton-local}@postgres:5432/gomnium_skeleton?sslmode=disable"
+    SKELETON_ADMINISTRATION_KEY: "${SKELETON_ADMINISTRATION_KEY:-}"
     GOMNIUM_SERVER__HOST: 0.0.0.0
     GOMNIUM_SERVER__PORT: '8080'
     GOMNIUM_APP__ENVIRONMENT: "${SKELETON_ENVIRONMENT:-development}"
@@ -36,6 +37,7 @@ services:
     <<: *app
     build:
       context: .
+      dockerfile: docker/Dockerfile
       args:
         FRAMEWORK_COMMIT: "${FRAMEWORK_COMMIT:-}"
     depends_on:

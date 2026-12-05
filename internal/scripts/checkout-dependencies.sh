@@ -22,11 +22,11 @@ checkout_revision() {
 cd "$skeleton/.."
 if [[ "${1:-}" == --image ]]; then
   checkout_revision "$FRAMEWORK_PROJECT_PATH" "${FRAMEWORK_COMMIT:-$FRAMEWORK_IMAGE_REVISION}" gomnium
-  mkdir -p "$skeleton/extensions"
-  checkout_revision gomnium/plugin-administration "$ADMINISTRATION_REVISION" "$skeleton/extensions/administration"
+  mkdir -p "$skeleton/plugins"
+  checkout_revision gomnium/plugin-administration "$ADMINISTRATION_REVISION" "$skeleton/plugins/administration"
 else
-  git -C "$skeleton" submodule sync -- extensions/administration
-  git -C "$skeleton" submodule update --init -- extensions/administration
+  git -C "$skeleton" submodule sync -- plugins/administration
+  git -C "$skeleton" submodule update --init -- plugins/administration
   if [[ ! -f gomnium/go.mod ]]; then
     git clone --branch "$FRAMEWORK_REF" "https://github.com/$FRAMEWORK_PROJECT_PATH.git" gomnium
   fi

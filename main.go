@@ -4,28 +4,21 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/gomnium/gomnium/locale"
-	_ "github.com/gomnium/gomnium/locale/libretranslate"
-	"github.com/gomnium/skeleton/locales"
 	"log"
 	"os"
-	"path/filepath"
-	"slices"
 	"time"
 
-	"github.com/gomnium/gomnium/application"
+	"github.com/gomnium/gomnium/auth"
+	"github.com/gomnium/gomnium/auth/rbac"
 	"github.com/gomnium/gomnium/config/koanf"
 	"github.com/gomnium/gomnium/database/migrate"
+	"github.com/gomnium/gomnium/locale"
+	_ "github.com/gomnium/gomnium/locale/libretranslate"
 	"github.com/gomnium/gomnium/server"
-	"github.com/gomnium/plugin-administration/backend"
-	appcontroller "github.com/gomnium/skeleton/controller"
-	"github.com/gomnium/skeleton/migrations"
+	administration "github.com/gomnium/plugin-administration/backend"
+	security "github.com/gomnium/skeleton/internal/auth"
+	"github.com/gomnium/skeleton/internal/demo"
 	"github.com/gomnium/skeleton/models"
-	directory "github.com/gomnium/skeleton/plugins/directory/backend"
-	projects "github.com/gomnium/skeleton/plugins/projects/backend"
-	approuter "github.com/gomnium/skeleton/router"
-	"github.com/gomnium/skeleton/security"
-	"github.com/gomnium/skeleton/services"
 )
 
 func loadConfig(path string) (server.Config, error) {
@@ -38,28 +31,28 @@ func run(ctx context.Context, args []string) (result error) {
 	if len(args) == 1 {
 		command = args[0]
 	}
-	if len(args) > 1 || command != "serve" && command != "seed" && command != "migrate" {
-		return errors.New("usage: go run . [serve|migrate|seed]")
+	if len(args) > 1 || command != "serve" && command != "seed" && command != "migrate" && command != "bootstrap" && command != "encrypt-settings" {
+		return errors.New("usage: go run . [serve|migrate|seed|bootstrap|encrypt-settings]")
 	}
-	cfg, err := loadConfig("config.json")
+	cfg, err := loadConfig("config/config.json")
 	if err != nil {
 		return fmt.Errorf("configuration: %w", err)
 	}
 	if command == "seed" && cfg.App.Environment != "development" {
 		return errors.New("seed requires development environment")
 	}
-	var app *server.Server
-	var securityRuntime *security.Runtime
-	app, err = server.New(server.Options{Config: cfg, Checks: []server.Check{func(check context.Context) error {
-		db, e := app.Database("")
-		if e != nil {
-			return e
-		}
-		if err := migrations.CheckApplied(check, db); err != nil {
-			return err
-		}
-		return security.CheckReady(check, db)
-	}}})
+	// Database commands do not depend on a frontend build.
+	if command != "serve" {
+		cfg.HTTP.Static = nil
+		cfg.HTTP.SPA.Enabled = false
+		cfg.Server.Banner.Enabled = false
+	} else if err := os.MkdirAll(liveCatalogDirectory(cfg), 0755); err != nil {
+		return fmt.Errorf("prepare live translations: %w", err)
+	}
+	var plan migrate.Plan
+	app, err := server.New(server.Options{Config: cfg, Checks: []server.Check{
+		func(check context.Context) error { return plan.CheckReady(check) },
+	}})
 	if err != nil {
 		return err
 	}
@@ -75,42 +68,50 @@ func run(ctx context.Context, args []string) (result error) {
 	if err != nil {
 		return err
 	}
-	if command == "migrate" {
-		runner, e := migrations.New(db)
-		if e != nil {
-			return e
-		}
-		operation, cancel := context.WithTimeout(ctx, time.Minute)
+	plan, err = migrationPlan(db, cfg)
+	if err != nil {
+		return err
+	}
+	if command != "serve" {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, time.Minute)
 		defer cancel()
-		runners, e := security.Migrations(db)
+	}
+	if command == "migrate" {
+		versions, e := plan.Up(ctx)
 		if e != nil {
-			return e
-		}
-		runners = append([]*migrate.Runner{runner}, runners...)
-		versions := []string{}
-		for _, r := range runners {
-			applied, err := r.Up(operation)
-			if err != nil {
-				return errors.New("migration failed; verify database migration history")
-			}
-			versions = append(versions, applied...)
+			return errors.New("migration failed; verify database migration history")
 		}
 		app.Logger().Info("application migrations applied", "versions", versions)
 		return nil
 	}
-	if err = migrations.CheckApplied(ctx, db); err != nil {
+	if err = plan.CheckReady(ctx); err != nil {
 		return errors.New("apply pending migrations with go run . migrate")
 	}
-	if err = security.CheckReady(ctx, db); err != nil {
-		return errors.New("apply pending Auth/RBAC/session migrations with go run . migrate")
+	if command == "encrypt-settings" {
+		if !hasAdministration(cfg) {
+			return errors.New("enable administration before encrypting its settings")
+		}
+		secrets, err := administration.NewSecrets(os.Getenv("SKELETON_ADMINISTRATION_KEY"))
+		if err != nil {
+			return err
+		}
+		return administration.EncryptLegacySettings(ctx, db, secrets)
 	}
 	origin := os.Getenv("GOMNIUM_ORIGIN")
 	if origin == "" && cfg.App.Environment == "development" {
 		origin = "http://127.0.0.1:8080"
 	}
-	securityRuntime, err = security.NewWithInactivityDefault(db, origin, cfg.App.Environment == "development", cfg.Administration.InactivityDays)
+	securityRuntime, err := security.NewWithInactivityDefault(db, origin, cfg.App.Environment == "development", cfg.Administration.InactivityDays)
 	if err != nil {
 		return errors.New("invalid authentication configuration; configure GOMNIUM_ORIGIN")
+	}
+	if command == "bootstrap" {
+		credentials := auth.Credentials{Identifier: os.Getenv("GOMNIUM_BOOTSTRAP_LOGIN"), Password: os.Getenv("GOMNIUM_BOOTSTRAP_PASSWORD")}
+		if credentials.Identifier == "" || credentials.Password == "" {
+			return errors.New("bootstrap requires GOMNIUM_BOOTSTRAP_LOGIN and GOMNIUM_BOOTSTRAP_PASSWORD")
+		}
+		return securityRuntime.BootstrapLocal(ctx, credentials, rbac.RoleInput{Key: "operator", Name: "Operator"})
 	}
 	client, err := models.NewClient(db, "postgres")
 	if err != nil {
@@ -119,37 +120,52 @@ func run(ctx context.Context, args []string) (result error) {
 	// The generated client borrows db; Server drains HTTP before closing its pool.
 	defer func() { result = errors.Join(result, client.Close()) }()
 	if command == "seed" {
-		operation, cancel := context.WithTimeout(ctx, time.Minute)
-		defer cancel()
-		if err = securityRuntime.SeedDevelopment(operation, db); err != nil {
+		if err = securityRuntime.SeedDevelopment(ctx); err != nil {
 			return err
 		}
-		if err = services.Seed(operation, client); err != nil {
+		if err = demo.Seed(ctx, client); err != nil {
 			return errors.New("development seed failed")
 		}
 		app.Logger().Info("development seed ready", "departments", 8, "employees", 100, "projects", 20)
 		return nil
 	}
-	if err = administration.ImportUptime(ctx, db, cfg.App.Environment == "development"); err != nil {
-		return fmt.Errorf("initialize uptime checks: %w", err)
-	}
 	catalog := translationCatalog(securityRuntime, cfg)
-	catalog.ProviderDB = db
-	if name := os.Getenv("SKELETON_TRANSLATION_PROVIDER"); name != "" {
-		opts := map[string]any{"endpoint": os.Getenv("SKELETON_TRANSLATION_ENDPOINT"), "api_key": os.Getenv("SKELETON_TRANSLATION_API_KEY")}
-		catalog.Provider, err = locale.NewProvider(name, opts)
+	if hasAdministration(cfg) {
+		catalog.ProviderDB = db
+		catalog.Secrets, err = administration.NewSecrets(os.Getenv("SKELETON_ADMINISTRATION_KEY"))
 		if err != nil {
-			return fmt.Errorf("initialize translation provider: %w", err)
+			return err
+		}
+		if err = administration.ImportUptime(ctx, db, os.Getenv("SKELETON_UPTIME_IMPORT"), catalog.Secrets); err != nil {
+			return fmt.Errorf("initialize uptime checks: %w", err)
+		}
+
+		if name := os.Getenv("SKELETON_TRANSLATION_PROVIDER"); name != "" {
+			opts := map[string]any{"endpoint": os.Getenv("SKELETON_TRANSLATION_ENDPOINT"), "api_key": os.Getenv("SKELETON_TRANSLATION_API_KEY")}
+			catalog.Provider, err = locale.NewProvider(name, opts)
+			if err != nil {
+				return fmt.Errorf("initialize translation provider: %w", err)
+			}
 		}
 	}
 	if err = register(app, client, securityRuntime, cfg, &catalog); err != nil {
 		return err
 	}
+	if err = syncAccess(ctx, app, securityRuntime); err != nil {
+		return err
+	}
+	if err = catalog.Catalog().Initialize(ctx, app.LocaleDescriptors()); err != nil {
+		return fmt.Errorf("initialize translations: %w", err)
+	}
+	return app.Run(ctx) // Native SIGINT/SIGTERM, request drain and owned cleanup.
+}
+
+func syncAccess(ctx context.Context, app *server.Server, securityRuntime *security.Runtime) error {
 	definitions, err := app.ApplicationPermissionDefinitions()
 	if err != nil {
 		return err
 	}
-	if err = securityRuntime.PolicyStore.RegisterDefinitions(ctx, definitions); err != nil {
+	if err = securityRuntime.PolicyStore.RegisterDefinitions(ctx, definitions, app.PermissionReferences()...); err != nil {
 		return err
 	}
 	if err = securityRuntime.PolicyStore.RegisterEndpoints(ctx, app.Router().Routes(), []string{
@@ -160,52 +176,7 @@ func run(ctx context.Context, args []string) (result error) {
 	if err = securityRuntime.Navigation.SyncPages(ctx, app.ApplicationPages()); err != nil {
 		return fmt.Errorf("register frontend routes: %w", err)
 	}
-	if err = catalog.Initialize(ctx, app.LocaleDescriptors()); err != nil {
-		return fmt.Errorf("initialize translations: %w", err)
-	}
-	return app.Run(ctx) // Native SIGINT/SIGTERM, request drain and owned cleanup.
-}
-
-func translationCatalog(securityRuntime *security.Runtime, cfg server.Config) administration.Translations {
-	return administration.Translations{Editor: locale.Editor{Store: securityRuntime.LocaleStore}, Source: locales.Source, Directory: filepath.Join(cfg.HTTP.SPA.Directory, "assets", "locales", "live")}
-}
-
-func register(app *server.Server, client *models.Client, securityRuntime *security.Runtime, cfg server.Config, catalog *administration.Translations) error {
-	if securityRuntime == nil {
-		return errors.New("authentication required")
-	}
-	if err := app.Router().UseMatched(securityRuntime.Authentication.BrowserOrAPIKeys(securityRuntime.Browser.Middleware, securityRuntime.APIKeys)); err != nil {
-		return err
-	}
-	if err := app.Router().SetGuard(securityRuntime.Authorization.EndpointGuard(securityRuntime.Authentication)); err != nil {
-		return err
-	}
-	// Existing host configurations may still name the former Settings plugin.
-	enabled := slices.Clone(cfg.Plugins)
-	for i, id := range enabled {
-		if id == "settings" {
-			enabled[i] = "administration"
-		}
-	}
-	var apps *application.Registry
-	var err error
-	catalog.Source = func() (locale.State, error) { return locales.WithPlugins(apps.ImportLocales) }
-	apps, err = application.New(enabled,
-		directory.Plugin(app, client, securityRuntime, cfg.Grid.PageSize),
-		projects.Plugin(app, client, securityRuntime, cfg.Grid.PageSize),
-		administration.WithManagement(administration.AdministrationWithDatabaseUptime(app, cfg, securityRuntime.Authorizer, security.Management, securityRuntime.Authorization.Require(administration.ReadPermission), securityRuntime.Authorization.Require(security.Management), securityRuntime.AccountAdmin, securityRuntime.AccountGrid, securityRuntime.APIKeys, administration.FieldReviewAttention(app, securityRuntime.Navigation.DB)), app, securityRuntime.PolicyStore, securityRuntime.Navigation, securityRuntime.Authorizer, security.Management, securityRuntime.Authorization.Require(security.Management), *catalog),
-	)
-	if err != nil {
-		return err
-	}
-	app.SetApplications(apps)
-	if err := approuter.Auth(app.Router(), &appcontroller.AuthController{Security: securityRuntime, Applications: apps, PublicDirectory: cfg.HTTP.SPA.Directory}); err != nil {
-		return err
-	}
-	if err := registerLocalDemo(app.Router(), cfg); err != nil {
-		return err
-	}
-	return apps.MountWithRouter(app.Router())
+	return nil
 }
 
 func main() {

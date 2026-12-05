@@ -26,8 +26,7 @@ Explicit current user instructions take precedence over historical scope notes.
 - Follow the framework MIT dependency policy and exact scoped exceptions. Do not
   add runtime dependencies or broaden license exemptions for tooling convenience.
 - Never rewrite Atlas histories, seed production credentials or log model secrets.
-- Follow main, feature/<issue>-<description>, fix/<issue>-<description>; use the MR
-  template and require human review. AI output never approves/merges changes.
+- Follow main, feature/<issue>-<description>, fix/<issue>-<description>; require human review. AI output never approves/merges changes.
 - AI review is manual, isolated and read-only. Never run contributor scripts with
   review credentials or expose Docker, SSH, GitLab or production secrets to review.
 - Report observed HTTP, PostgreSQL and actual browser acceptance separately.

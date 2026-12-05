@@ -3,13 +3,13 @@
 One host owns authentication, locale selection, the application bar, and the two
 drawers. A plugin supplies one left-rail application and owns its pages and
 server routes. The rail and backend use the order of the `plugins` array in
-`config.json`. For an Administration-only deployment, use `"plugins": ["administration"]`. Existing hosts may also use the former `settings` configuration entry.
+`config/config.json`. For an Administration-only deployment, use `"plugins": ["administration"]`. Existing hosts may also use the former `settings` configuration entry.
 Rebuild after installing new code and restart after changing configuration.
 
 ```mermaid
 flowchart TD
   Install["Compile installed Go plugins"] --> Registry["Resolve configured IDs"]
-  Config["plugins in config.json"] --> Registry
+  Config["plugins in config/config.json"] --> Registry
   Registry --> Routes["Mount enabled routes and run their authorization"]
   Registry --> Session["Project visible IDs and API versions into the session"]
   Views["Bundle installed Vue plugins"] --> Host["Vue application host"]
@@ -31,7 +31,7 @@ flowchart TD
    ID. Two plugins can both call a page `home`. The shell scopes page selection
    by plugin. A missing or incompatible frontend shows a compatibility warning.
 3. Install both packages. Register the Go factory in the application composition
-   root and the Vue export in `frontend/plugins/index.ts`. Add the ID to the
+   root and the Vue export in `frontend/modules.ts`. Add the ID to the
    config array, define RBAC grants, and publish its messages. Existing installed
    plugins can subsequently be enabled, reordered, or disabled through config.
 4. Verify the single-plugin configuration, the combined deployment, and direct
@@ -39,9 +39,9 @@ flowchart TD
 
 ## Package ownership and updates
 
-The [Administration plugin](https://github.com/gomnium/plugin-administration) ships the Administration application. Its Go backend, catalogs, Vue views and tests share one revision pinned by the `extensions/administration` submodule. Run `make deps` after checkout. To upgrade, check out the desired plugin release in the submodule, update `ADMINISTRATION_REVISION` in `internal/tooling/framework-revision.env` to the same SHA, commit the new submodule pointer, and run the skeleton pipeline. Hosts import its `backend` Go package and `@gomnium/plugin-administration-vue` adapter. Directory and Projects are
+The [Administration plugin](https://github.com/gomnium/plugin-administration) ships the Administration application. Its Go backend, catalogs, Vue views and tests share one revision pinned by the `plugins/administration` submodule. Run `make deps` after checkout. To upgrade, check out the desired plugin release in the submodule, update `ADMINISTRATION_REVISION` in `internal/tooling/framework-revision.env` to the same SHA, commit the new submodule pointer, and run the skeleton pipeline. Hosts import its `backend` Go package and `@gomnium/plugin-administration-vue` adapter. Directory and Projects are
 examples owned by the skeleton. Their Go adapters live in
-`plugins/<id>/backend/` and their Vue adapters in `frontend/plugins/<id>/`.
+`modules/<id>/`. Register them in `modules.go` and `frontend/modules.ts`.
 The employee form owns its authorized project lookup even when the separate
 Projects application is disabled.
 

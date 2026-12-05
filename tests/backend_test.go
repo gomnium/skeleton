@@ -13,12 +13,10 @@ import (
 	"github.com/gomnium/gomnium/router"
 	"github.com/gomnium/gomnium/router/stdlib"
 	"github.com/gomnium/gomnium/server"
-	appcontroller "github.com/gomnium/skeleton/controller"
-	appgrid "github.com/gomnium/skeleton/grid"
+	security "github.com/gomnium/skeleton/internal/auth"
 	"github.com/gomnium/skeleton/models"
-	approuter "github.com/gomnium/skeleton/router"
-	"github.com/gomnium/skeleton/security"
-	"github.com/gomnium/skeleton/services"
+	"github.com/gomnium/skeleton/modules/directory"
+	"github.com/gomnium/skeleton/modules/projects"
 )
 
 func check(t *testing.T, err error) {
@@ -32,7 +30,6 @@ type backend struct {
 	Handler                          http.Handler
 	Client                           *models.Client
 	Employees, Departments, Projects *grid.Grid
-	Routes                           approuter.Actions
 }
 
 func newBackend(t *testing.T, client *models.Client) backend {
@@ -52,7 +49,7 @@ func backendOnRouter(t *testing.T, client *models.Client, r *router.Router, pers
 		az = sec.Authorization
 		check(t, r.Use(sec.Authentication.Middleware))
 		check(t, r.SetGuard(sec.Authentication))
-		check(t, approuter.Auth(r, &appcontroller.AuthController{Security: sec}))
+		check(t, security.RegisterRoutes(r, &security.AuthController{Security: sec}))
 	} else {
 		a, az = testSecurity(t, r)
 	}
@@ -62,40 +59,39 @@ func backendOnRouter(t *testing.T, client *models.Client, r *router.Router, pers
 	check(t, err)
 	pp, err := security.Policy(a, "projects")
 	check(t, err)
-	es, err := services.NewEmployeeService(client)
+	es, err := directory.NewEmployeeService(client)
 	check(t, err)
-	ds, err := services.NewDepartmentService(client)
+	ds, err := directory.NewDepartmentService(client)
 	check(t, err)
-	ps, err := services.NewProjectService(client)
+	ps, err := projects.NewProjectService(client)
 	check(t, err)
-	ec, err := appcontroller.NewEmployeeController(es)
+	ec, err := directory.NewEmployeeController(es)
 	check(t, err)
-	dc, err := appcontroller.NewDepartmentController(ds)
+	dc, err := directory.NewDepartmentController(ds)
 	check(t, err)
-	pc, err := appcontroller.NewProjectController(ps)
+	pc, err := projects.NewProjectController(ps)
 	check(t, err)
-	descriptors, err := appcontroller.Descriptors()
+	defs := append(directory.Routes(az, ec, dc), projects.Routes(az, pc)...)
+	api, err := r.Group("/api", router.GroupOptions{Access: router.Secure})
 	check(t, err)
-	bindings, err := controller.NewBindings(r, descriptors...)
-	check(t, err)
-	actions, err := approuter.Register(r, approuter.Dependencies{Authorization: az, Bindings: bindings, Employees: ec, Departments: dc, Projects: pc})
+	bindings, actions, err := defs.Mount(r, api, controller.StrictJSON(0))
 	check(t, err)
 	h, err := bindings.Finalize()
 	check(t, err)
-	cfg, err := server.Load(koanf.Options{Files: []koanf.File{{Path: "../config.json"}}, Env: map[string]string{"GOMNIUM_GRID__PAGE_SIZE": "grid.page_size"}})
+	cfg, err := server.Load(koanf.Options{Files: []koanf.File{{Path: "../config/config.json"}}, Env: map[string]string{"GOMNIUM_GRID__PAGE_SIZE": "grid.page_size"}})
 	check(t, err)
-	dc.Grid, err = appgrid.Departments(cfg.Grid.PageSize, client, actions.DepartmentDetails, dp)
+	dc.Grid, err = directory.Departments(cfg.Grid.PageSize, client, actions["departments"]["details"], dp)
 	check(t, err)
-	pc.Grid, err = appgrid.Projects(cfg.Grid.PageSize, client, actions.ProjectDetails, pp)
+	pc.Grid, err = projects.Projects(cfg.Grid.PageSize, client, actions["projects"]["details"], pp)
 	check(t, err)
-	ec.Grid, err = appgrid.Employees(cfg.Grid.PageSize, client, actions.EmployeeDetails, actions.DepartmentOptions, actions.ProjectOptions, dc.Grid, pc.Grid, ep, actions.EmployeeCreate, actions.EmployeeEdit, actions.EmployeeDelete)
+	ec.Grid, err = directory.Employees(cfg.Grid.PageSize, client, actions["employees"]["details"], actions["employees"]["department_options"], actions["employees"]["project_options"], dc.Grid, pc.Grid, ep, actions["employees"]["create"], actions["employees"]["edit"], actions["employees"]["delete"])
 	check(t, err)
 	if len(persistent) > 0 {
 		h = persistent[0].Browser.Middleware(h)
 	}
 	es.Authorizer = a
 	es.Grid = ec.Grid
-	return backend{Handler: h, Client: client, Employees: ec.Grid, Departments: dc.Grid, Projects: pc.Grid, Routes: actions}
+	return backend{Handler: h, Client: client, Employees: ec.Grid, Departments: dc.Grid, Projects: pc.Grid}
 }
 
 func mockBackend(t *testing.T) (backend, sqlmock.Sqlmock) {

@@ -16,8 +16,8 @@ import (
 	"github.com/gomnium/gomnium/grid"
 	"github.com/gomnium/gomnium/router"
 	"github.com/gomnium/gomnium/router/stdlib"
-	appgrid "github.com/gomnium/skeleton/grid"
 	"github.com/gomnium/skeleton/models"
+	"github.com/gomnium/skeleton/modules/directory"
 )
 
 // This fixture has a real Secure route and finalized binding. The guard always
@@ -52,7 +52,7 @@ func TestEditAvailabilityRequiresBindingAndIndependentRouteProtection(t *testing
 	fixture := actionSource{}
 	g, err := grid.New(grid.Config{ID: "employees", Identity: &grid.Identity{}, Policy: policy, Actions: []grid.Action{{ID: "edit", Placement: grid.RowPlacement, Enabled: true, Binding: bound, Route: "employees.edit", Fields: []string{"status"}, CanExecute: func(ctx context.Context, p auth.Principal, id string, row grid.Row) (grid.Availability, error) {
 		calls++
-		return appgrid.EmployeeEditAvailability(ctx, p, id, row)
+		return directory.EmployeeEditAvailability(ctx, p, id, row)
 	}}}}, fixture)
 	check(t, err)
 	page, err := g.Query(t.Context(), auth.Principal{}, grid.Request{})
@@ -138,7 +138,7 @@ func TestEditAvailabilityRequiresBindingAndIndependentRouteProtection(t *testing
 			{"alias", func(a *grid.Action) { a.AliasFor = "edit" }},
 			{"export", func(a *grid.Action) { a.Export = true }},
 			{"fields", func(a *grid.Action) { a.Fields = []string{"status"} }},
-			{"row callback", func(a *grid.Action) { a.CanExecute = appgrid.EmployeeEditAvailability }},
+			{"row callback", func(a *grid.Action) { a.CanExecute = directory.EmployeeEditAvailability }},
 			{"batch callback", func(a *grid.Action) {
 				a.EvaluateBatch = func(context.Context, auth.Principal, string, []grid.Row) ([]grid.Availability, error) {
 					t.Error("invalid batch callback executed")
@@ -201,7 +201,7 @@ func (actionSource) Fetch(context.Context, auth.Principal, grid.Criteria) ([]gri
 func TestSPAFallbackPreservesSecureGuard(t *testing.T) {
 	r, err := router.New("stdlib", stdlib.Options{})
 	check(t, err)
-	root, err := os.OpenRoot("../public")
+	root, err := os.OpenRoot("../frontend/public")
 	check(t, err)
 	defer root.Close()
 	index, err := root.ReadFile("index.html")

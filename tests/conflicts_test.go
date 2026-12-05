@@ -9,7 +9,7 @@ import (
 
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/gomnium/gomnium/auth/rbac"
-	"github.com/gomnium/skeleton/services"
+	"github.com/gomnium/skeleton/modules/directory"
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
@@ -56,7 +56,7 @@ func TestEmployeeDatabaseErrorsAreSafeAndNeverRetried(t *testing.T) {
 
 func TestEmployeeMutationHonorsContextCancellation(t *testing.T) {
 	b, _ := mockBackend(t)
-	service, err := services.NewEmployeeService(b.Client)
+	service, err := directory.NewEmployeeService(b.Client)
 	check(t, err)
 	service.Grid = b.Employees
 	service.Authorizer, err = rbac.New(testPermissions{})
@@ -64,7 +64,7 @@ func TestEmployeeMutationHonorsContextCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	name, email := "Name", "name@example.test"
-	_, err = service.Save(ctx, testPrincipal(t, "administrator"), 0, services.EmployeeInput{FirstName: &name, LastName: &name, Email: &email})
+	_, err = service.Save(ctx, testPrincipal(t, "administrator"), 0, directory.EmployeeInput{FirstName: &name, LastName: &name, Email: &email})
 	if !errors.Is(err, context.Canceled) {
 		t.Fatal("cancellation lost", err)
 	}

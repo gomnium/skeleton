@@ -7,7 +7,6 @@ import (
 	"github.com/gomnium/skeleton/locales"
 	"os"
 
-	"github.com/gomnium/gomnium/locale"
 	"github.com/gomnium/gomnium/locale/filesystem"
 )
 
@@ -16,27 +15,10 @@ func publish(ctx context.Context, output string) error {
 	if err != nil {
 		return err
 	}
-	snapshot, err := locale.NewSnapshot(state)
-	if err != nil {
-		return err
-	}
-	if err = os.MkdirAll(output, 0755); err != nil {
-		return err
-	}
-	root, err := os.OpenRoot(output)
-	if err != nil {
-		return err
-	}
-	defer root.Close()
-	publisher, err := filesystem.New(root)
-	if err != nil {
-		return err
-	}
-	_, err = publisher.Publish(ctx, snapshot)
-	return err
+	return filesystem.PublishDirectory(ctx, output, state)
 }
 func main() {
-	if err := publish(context.Background(), "public/assets/locales"); err != nil {
+	if err := publish(context.Background(), "frontend/public/assets/locales"); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

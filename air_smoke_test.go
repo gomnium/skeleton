@@ -21,8 +21,8 @@ import (
 
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/gomnium/gomnium/server"
+	security "github.com/gomnium/skeleton/internal/auth"
 	"github.com/gomnium/skeleton/models"
-	"github.com/gomnium/skeleton/security"
 )
 
 // Invoked only by Air's child entrypoint during TestAirHotReload. The database
@@ -33,13 +33,14 @@ func TestAirServerProcess(t *testing.T) {
 	}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
-	cfg, err := loadConfig("config.json")
+	cfg, err := loadConfig("config/config.json")
 	must(t, err)
 	cfg.Database.Connections = nil
 	cfg.Server.Port = 0
 	db, _, err := sqlmock.New()
 	must(t, err)
 	defer db.Close()
+	useTestAssets(t, &cfg)
 	app, err := server.New(server.Options{Config: cfg, Databases: map[string]server.DatabaseResource{"main": {DB: db}}})
 	must(t, err)
 	defer func() {
@@ -73,13 +74,13 @@ func TestAirHotReload(t *testing.T) {
 	if _, err = os.Stat(air); err != nil {
 		t.Fatal("install Air v1.67.4 or set AIR_BIN", err)
 	}
-	original, err := os.ReadFile("config.json")
+	original, err := os.ReadFile("config/config.json")
 	must(t, err)
 	const probe = "air_probe.go"
 	if _, err = os.Stat(probe); !os.IsNotExist(err) {
 		t.Fatal("refusing to overwrite existing", probe)
 	}
-	defer func() { must(t, os.WriteFile("config.json", original, 0644)); must(t, os.Remove(probe)) }()
+	defer func() { must(t, os.WriteFile("config/config.json", original, 0644)); must(t, os.Remove(probe)) }()
 	toml, err := os.ReadFile(".air.toml")
 	must(t, err)
 	text := strings.Replace(string(toml), `cmd = "go build -o ./tmp/gomnium-skeleton ."`, `cmd = "go test -tags=airsmoke -c -o ./tmp/air-smoke-server ."`, 1)
@@ -176,7 +177,7 @@ func TestAirHotReload(t *testing.T) {
 	if changed == string(original) {
 		t.Fatal("version fixture missing")
 	}
-	must(t, os.WriteFile("config.json", []byte(changed), 0644))
+	must(t, os.WriteFile("config/config.json", []byte(changed), 0644))
 	third, address, version := ready()
 	health(address)
 	if third == second || !stopPIDs[second] || version != "0.1.0-air" {

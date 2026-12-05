@@ -4,58 +4,22 @@ package tests
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
-
-	"os"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/gomnium/gomnium/database/postgres"
 	"github.com/gomnium/gomnium/grid"
 	"github.com/gomnium/gomnium/orm"
 	"github.com/gomnium/gomnium/server"
+	"github.com/gomnium/skeleton/internal/demo"
 	"github.com/gomnium/skeleton/migrations"
 	"github.com/gomnium/skeleton/models"
 	"github.com/gomnium/skeleton/models/ent"
-	"github.com/gomnium/skeleton/services"
-	"github.com/testcontainers/testcontainers-go"
-	"github.com/testcontainers/testcontainers-go/wait"
 )
-
-func postgresFixture(t *testing.T) *sql.DB {
-	t.Helper()
-	if os.Getenv("GOMNIUM_TEST_POSTGRES_SERVICE") == "1" {
-		return postgresServiceFixture(t, "")
-	}
-
-	ctx := t.Context()
-	container, err := testcontainers.GenericContainer(ctx, testcontainers.GenericContainerRequest{ContainerRequest: testcontainers.ContainerRequest{
-		Image: "postgres:18-alpine", ExposedPorts: []string{"5432/tcp"},
-		Env:        map[string]string{"POSTGRES_USER": "skeleton_test", "POSTGRES_PASSWORD": "disposable_test_only", "POSTGRES_DB": "skeleton_test"},
-		WaitingFor: wait.ForLog("database system is ready to accept connections").WithOccurrence(2).WithStartupTimeout(time.Minute),
-	}, Started: true})
-	check(t, err)
-	t.Cleanup(func() {
-		cleanup, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		defer cancel()
-		check(t, container.Terminate(cleanup))
-	})
-	host, err := container.Host(ctx)
-	check(t, err)
-	port, err := container.MappedPort(ctx, "5432/tcp")
-	check(t, err)
-	db, err := postgres.New(postgres.Options{URL: fmt.Sprintf("postgres://skeleton_test:disposable_test_only@%s:%s/skeleton_test?sslmode=disable", host, port.Port())})
-	check(t, err)
-	t.Cleanup(func() { check(t, db.Close()) })
-	check(t, db.PingContext(ctx))
-	return db
-}
 
 func TestPostgresPersistenceMigrationsAndHTTP(t *testing.T) {
 	db := postgresFixture(t)
@@ -64,7 +28,7 @@ func TestPostgresPersistenceMigrationsAndHTTP(t *testing.T) {
 	check(t, err)
 	versions, err := runner.Up(ctx)
 	check(t, err)
-	if len(versions) != 1 || versions[0] != "00001" {
+	if strings.Join(versions, ",") != "00001,00002,00003,00004" {
 		t.Fatal(versions)
 	}
 	versions, err = runner.Up(ctx)
@@ -79,8 +43,8 @@ func TestPostgresPersistenceMigrationsAndHTTP(t *testing.T) {
 	}
 	client, err := models.NewClient(db, "postgres")
 	check(t, err)
-	check(t, services.Seed(ctx, client))
-	check(t, services.Seed(ctx, client))
+	check(t, demo.Seed(ctx, client))
+	check(t, demo.Seed(ctx, client))
 	for _, tc := range []struct {
 		name  string
 		count func(context.Context) (int, error)

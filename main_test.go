@@ -18,8 +18,8 @@ import (
 	"github.com/gomnium/gomnium/config/koanf"
 	"github.com/gomnium/gomnium/router"
 	"github.com/gomnium/gomnium/server"
+	security "github.com/gomnium/skeleton/internal/auth"
 	"github.com/gomnium/skeleton/models"
-	"github.com/gomnium/skeleton/security"
 )
 
 func must(t *testing.T, err error) {
@@ -31,7 +31,7 @@ func must(t *testing.T, err error) {
 
 func TestConfiguration(t *testing.T) {
 	t.Setenv("DATABASE_URL", "postgres://dev:private_value@localhost/example?sslmode=disable")
-	cfg, err := loadConfig("config.json")
+	cfg, err := loadConfig("config/config.json")
 	must(t, err)
 	if cfg.App.Name != "Gomnium Skeleton" || cfg.Server.ShutdownTimeout != 3*time.Second || cfg.Database.Connections["main"].Options["url"] != os.Getenv("DATABASE_URL") {
 		t.Fatal("incorrect configuration or environment binding")
@@ -74,10 +74,11 @@ func TestDatabaseReadinessFailureIsSafe(t *testing.T) {
 	db, mock, err := sqlmock.New(sqlmock.MonitorPingsOption(true))
 	must(t, err)
 	defer db.Close()
-	cfg, err := loadConfig("config.json")
+	cfg, err := loadConfig("config/config.json")
 	must(t, err)
 	cfg.Database.Connections = nil
 	var banner bytes.Buffer
+	useTestAssets(t, &cfg)
 	app, err := server.New(server.Options{Config: cfg, Databases: map[string]server.DatabaseResource{"main": {DB: db}}, Output: &banner, LogOutput: io.Discard})
 	must(t, err)
 	mock.ExpectPing().WillReturnError(errors.New("postgres://private:secret@localhost/private"))
@@ -93,11 +94,12 @@ func TestComposedServerHTTPAndShutdown(t *testing.T) {
 	db, mock, err := sqlmock.New(sqlmock.MonitorPingsOption(true))
 	must(t, err)
 	t.Cleanup(func() { _ = db.Close() })
-	cfg, err := server.Load(koanf.Options{Files: []koanf.File{{Path: "config.json"}}})
+	cfg, err := server.Load(koanf.Options{Files: []koanf.File{{Path: "config/config.json"}}})
 	must(t, err)
 	cfg.Database.Connections = nil
 	cfg.Server.Port = 0
 	var banner bytes.Buffer
+	useTestAssets(t, &cfg)
 	app, err := server.New(server.Options{Config: cfg, Databases: map[string]server.DatabaseResource{"main": {DB: db}}, Output: &banner, LogOutput: io.Discard})
 	must(t, err)
 	t.Cleanup(func() { _ = app.Shutdown(context.Background()) })
@@ -137,7 +139,8 @@ func TestComposedServerHTTPAndShutdown(t *testing.T) {
 	}{
 		{"GET", "/", "text/html", 200, "Gomnium Skeleton"},
 		{"HEAD", "/", "text/html", 200, ""},
-		{"GET", "/index.html", "text/html", 200, "/assets/directory/main.js"},
+		{"GET", "/index.html", "text/html", 200, "/assets/app/main.js"},
+		{"GET", "/assets/locales/live/probe.json", "", 200, `"live":true`},
 		{"GET", "/assets/style.css", "", 200, "color-scheme"},
 		{"GET", "/assets/missing.js", "text/html", 404, ""},
 		{"GET", "/employees/42", "text/html", 200, "Gomnium Skeleton"},
@@ -214,13 +217,14 @@ func TestApplicationPluginSelectionsMountOnlyTheirRoutes(t *testing.T) {
 		{"administration", []string{"administration"}}, {"legacy settings", []string{"settings"}}, {"directory", []string{"directory"}}, {"projects", []string{"projects"}}, {"empty", []string{}}, {"reordered", []string{"administration", "projects", "directory"}},
 	} {
 		t.Run(tc.id, func(t *testing.T) {
-			cfg, err := loadConfig("config.json")
+			cfg, err := loadConfig("config/config.json")
 			must(t, err)
 			cfg.Plugins = tc.enabled
 			cfg.Database.Connections = nil
 			db, _, err := sqlmock.New()
 			must(t, err)
 			defer db.Close()
+			useTestAssets(t, &cfg)
 			app, err := server.New(server.Options{Config: cfg, Databases: map[string]server.DatabaseResource{"main": {DB: db}}, Output: io.Discard})
 			must(t, err)
 			defer app.Shutdown(context.Background())
@@ -233,6 +237,15 @@ func TestApplicationPluginSelectionsMountOnlyTheirRoutes(t *testing.T) {
 			must(t, register(app, client, sec, cfg, &catalog))
 			handler, err := app.Router().Finalize()
 			must(t, err)
+			menu, err := app.Router().RouteByName("management.menu")
+			must(t, err)
+			want := router.Route{Method: "GET", Pattern: "/api/administration/menu", Access: router.Secure}
+			if menu.Pattern != want.Pattern || menu.Access != want.Access || menu.EndpointPermission() != want.EndpointPermission() {
+				t.Fatalf("unexpected host menu endpoint: %+v", menu)
+			}
+			if _, err := app.Router().RouteByPattern("POST", "/api/auth/testing"); !errors.Is(err, router.ErrNotFound) {
+				t.Fatalf("unexpected login alias: %v", err)
+			}
 			if tc.id == "reordered" {
 				paths := map[string]bool{}
 				gridPaths := map[string]bool{}
@@ -288,4 +301,28 @@ func TestApplicationPluginSelectionsMountOnlyTheirRoutes(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Backend tests use the same HTML and static inputs as the build, without
+// requiring Node or writing into the developer's live translation catalog.
+func useTestAssets(t *testing.T, cfg *server.Config) {
+	t.Helper()
+	must(t, os.MkdirAll("tmp", 0755))
+	root, err := os.MkdirTemp("tmp", "static-")
+	must(t, err)
+	t.Cleanup(func() { must(t, os.RemoveAll(root)) })
+	must(t, os.CopyFS(filepath.Join(root, "frontend/dist"), os.DirFS("frontend/public")))
+	must(t, os.MkdirAll(filepath.Join(root, "var/locales"), 0755))
+	must(t, os.WriteFile(filepath.Join(root, "var/locales/probe.json"), []byte(`{"live":true}`), 0644))
+	for i := range cfg.HTTP.Static {
+		mount := &cfg.HTTP.Static[i]
+		if mount.Directory != "" {
+			mount.Directory = filepath.Join(root, mount.Directory)
+		}
+		if mount.File != "" {
+			mount.File = filepath.Join(root, mount.File)
+		}
+	}
+	cfg.HTTP.SPA.Directory = filepath.Join(root, cfg.HTTP.SPA.Directory)
+	cfg.Server.Banner.Logo.File = filepath.Join(root, cfg.Server.Banner.Logo.File)
 }

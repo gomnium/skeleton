@@ -1,7 +1,7 @@
 {
   "rowKey": true,
   "version": "1",
-  "schemaVersion": "fd8df430d5818aa0143381d2493e7b479bdbb50a42f7694ecb53d29a90734bcc",
+  "schemaVersion": "48d5d421388ab0a6220107d9a02f30a4c50cae8bbfbcca49a771569f216a84b4",
   "grid": {
     "id": "employees",
     "title": "Employees",
@@ -152,7 +152,8 @@
         "update": false,
         "export": false
       },
-      "position": 2
+      "position": 2,
+      "component": "email"
     },
     {
       "jsonType": "string",
@@ -390,7 +391,14 @@
           "id",
           "name"
         ],
-        "optionsRoute": "employees.department_options"
+        "optionsRoute": "employees.department_options",
+        "assignment": {
+          "input": "department_id",
+          "valueField": "id",
+          "labelField": "name",
+          "create": false,
+          "update": false
+        }
       }
     },
     {
@@ -420,7 +428,14 @@
           "id",
           "name"
         ],
-        "optionsRoute": "employees.project_options"
+        "optionsRoute": "employees.project_options",
+        "assignment": {
+          "input": "project_ids",
+          "valueField": "id",
+          "labelField": "name",
+          "create": false,
+          "update": false
+        }
       }
     }
   ],

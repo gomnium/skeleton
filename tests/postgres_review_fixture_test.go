@@ -1,4 +1,4 @@
-//go:build localreview && !integration
+//go:build localreview
 
 package tests
 

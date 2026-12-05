@@ -9,7 +9,7 @@ reports="$PWD/internal/reports/tests"
 mkdir -p "$reports"
 fmt() {
     local output
-    output="$(gofmt -l main.go ./*_test.go controller grid migrations models router security services tests internal/tooling/testreport internal/tooling/healthcheck)"
+    output="$(gofmt -l ./*.go modules migrations models locales tests internal/auth internal/demo internal/gridkit internal/tooling)"
     [[ -z "$output" ]] || { printf 'Run gofmt on:\n%s\n' "$output" >&2; return 1; }
 }
 run_tests() {

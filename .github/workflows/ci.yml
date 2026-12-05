@@ -85,13 +85,19 @@ jobs:
         with:
           persist-credentials: false
       - name: Build the frontend and run unit and Chromium tests
-        run: docker build --build-arg FRAMEWORK_COMMIT --target browser-tests .
+        run: docker build -f docker/Dockerfile --build-arg FRAMEWORK_COMMIT --target browser-tests .
       - name: Build and start the application
         run: |
           docker compose build app
+          docker compose up -d --wait postgres
+          docker compose run --rm --no-deps migrate
+          export GOMNIUM_BOOTSTRAP_LOGIN=ci-operator
+          export GOMNIUM_BOOTSTRAP_PASSWORD="$(openssl rand -hex 24)"
+          docker compose run --rm --no-deps -e GOMNIUM_BOOTSTRAP_LOGIN -e GOMNIUM_BOOTSTRAP_PASSWORD app bootstrap
+          unset GOMNIUM_BOOTSTRAP_LOGIN GOMNIUM_BOOTSTRAP_PASSWORD
           docker compose up -d --wait --wait-timeout 180 app
           curl --fail --silent --show-error http://127.0.0.1:8080/health/ready
-          curl --fail --silent --show-error http://127.0.0.1:8080/assets/directory/main.js -o /dev/null
+          curl --fail --silent --show-error http://127.0.0.1:8080/assets/app/main.js -o /dev/null
       - name: Package the verified image
         run: docker save gomnium-skeleton:local | gzip > skeleton-linux-amd64.tar.gz
       - uses: actions/upload-artifact@v7

@@ -1,3 +1,5 @@
-h1:QAsiiClgO1upvIaWSgudePZ+5D5AKZSQHulbAavKwyE=
+h1:SuJ74JTGCyf/fpN1wi03sQ8bWv+hD/s2aoglSSHjPwg=
 00001_initial.sql h1:NTWptDjvz8zIFmPN+qgeVMghxrEIEJELvCXNhKeQEJw=
 00002_about_component_path.sql h1:5fw55DUcUNM/3+CMZTdr+t8SLhXiarQqobNBmqy+ltk=
+00003_administrator_navigation_grants.sql h1:87SbGFSaWSFTVKI8RowqtOadpJSPyocnOVFJpTyQ9to=
+00004_department_read.sql h1:+oL6Zz4PQDx3xs2mbjRTn4ekHhBLXU/XmKen5uT/hCQ=

@@ -3,5 +3,5 @@
   "compilerOptions": {
     "paths": { "@gomnium/vue": ["../vue/src/index.ts"] }
   },
-  "include": ["extensions/*/frontend/vue/**/*.ts", "extensions/*/frontend/vue/**/*.vue"]
+  "include": ["plugins/*/frontend/vue/**/*.ts", "plugins/*/frontend/vue/**/*.vue"]
 }

@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"github.com/DATA-DOG/go-sqlmock"
-	appcontroller "github.com/gomnium/skeleton/controller"
-	"github.com/gomnium/skeleton/services"
+	"github.com/gomnium/skeleton/modules/directory"
+	"github.com/gomnium/skeleton/modules/projects"
 )
 
 func TestListAndQueryEndpoints(t *testing.T) {
@@ -99,8 +99,8 @@ func TestControllerJSONValidationAndServiceDependencies(t *testing.T) {
 		}
 	}
 	for _, fn := range []func() error{
-		func() error { _, err := services.NewEmployeeService(nil); return err }, func() error { _, err := services.NewDepartmentService(nil); return err }, func() error { _, err := services.NewProjectService(nil); return err },
-		func() error { _, err := appcontroller.NewEmployeeController(nil); return err }, func() error { _, err := appcontroller.NewDepartmentController(nil); return err }, func() error { _, err := appcontroller.NewProjectController(nil); return err },
+		func() error { _, err := directory.NewEmployeeService(nil); return err }, func() error { _, err := directory.NewDepartmentService(nil); return err }, func() error { _, err := projects.NewProjectService(nil); return err },
+		func() error { _, err := directory.NewEmployeeController(nil); return err }, func() error { _, err := directory.NewDepartmentController(nil); return err }, func() error { _, err := projects.NewProjectController(nil); return err },
 	} {
 		if err := fn(); err == nil {
 			t.Fatal("missing dependency accepted")

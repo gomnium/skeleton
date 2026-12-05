@@ -1,11 +1,10 @@
 .git
 .github
-.gitlab
 .env
 .env.*
 **/node_modules
 **/.git
-extensions/administration
+plugins/administration
 internal/reports
 internal/tools/bin
 tmp
@@ -14,5 +13,7 @@ tmp
 site
 frontend/test-results
 frontend/playwright-report
-public/assets/directory
+frontend/dist
+var
+frontend/public/assets/locales/.gomnium-locale.lock
 *.log

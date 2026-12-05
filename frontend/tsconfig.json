@@ -5,5 +5,5 @@
     "allowImportingTsExtensions": true, "strict": true, "verbatimModuleSyntax": true, "isolatedModules": true,
     "skipLibCheck": true, "noEmit": true
   },
-  "include": ["*.ts", "*.vue", "tests/**/*.ts"]
+  "include": ["*.ts", "*.vue", "modules/**/*.ts", "modules/**/*.vue", "pages/**/*.vue", "components/**/*.vue", "tests/**/*.ts"]
 }

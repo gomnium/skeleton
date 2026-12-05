@@ -4,15 +4,16 @@ package tests
 // persistent framework Auth/RBAC stores and SCS; no header-based identity exists.
 import (
 	"context"
+	"net/http"
+	"testing"
+	"time"
+
 	"github.com/gomnium/gomnium/auth"
 	"github.com/gomnium/gomnium/auth/middleware/authentication"
 	authorization "github.com/gomnium/gomnium/auth/middleware/rbac"
 	"github.com/gomnium/gomnium/auth/rbac"
 	"github.com/gomnium/gomnium/router"
-	"github.com/gomnium/skeleton/security"
-	"net/http"
-	"testing"
-	"time"
+	security "github.com/gomnium/skeleton/internal/auth"
 )
 
 type testAccounts struct{}
