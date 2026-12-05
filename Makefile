@@ -22,17 +22,21 @@ coverage:
 .PHONY: test-tools
 test-tools:
 	@go test ./internal/tooling/testreport ./internal/tooling/healthcheck -count=1
+	@bash internal/scripts/pin-dependencies-test.sh
 
 .PHONY: frontend
 frontend: locale-publish
 	cd ../vue && npm install && npm run build:lib
 	cd frontend && npm install --install-links=false && npm run build
-	test -s public/assets/directory/main.js
-	test -s public/assets/directory/style.css
+	test -s frontend/dist/assets/app/main.js
+	test -s frontend/dist/assets/app/style.css
 
-.PHONY: deps dev-api dev-ui
+.PHONY: deps pin-dependencies dev-api dev-ui
 deps:
 	@bash internal/scripts/checkout-dependencies.sh
+
+pin-dependencies:
+	@bash internal/scripts/pin-dependencies.sh
 
 tmp/bin/air:
 	@mkdir -p tmp/bin

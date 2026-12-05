@@ -15,14 +15,13 @@ import (
 	"github.com/gomnium/gomnium/auth"
 	"github.com/gomnium/gomnium/auth/local"
 	"github.com/gomnium/gomnium/auth/middleware/authentication"
+	authpg "github.com/gomnium/gomnium/auth/postgres"
 	"github.com/gomnium/gomnium/auth/rbac"
 	"github.com/gomnium/gomnium/auth/session"
 	accounts "github.com/gomnium/gomnium/auth/store/orm"
 	"github.com/gomnium/gomnium/router"
 	"github.com/gomnium/gomnium/router/stdlib"
-	appcontroller "github.com/gomnium/skeleton/controller"
-	approuter "github.com/gomnium/skeleton/router"
-	"github.com/gomnium/skeleton/security"
+	security "github.com/gomnium/skeleton/internal/auth"
 	"github.com/google/uuid"
 )
 
@@ -56,12 +55,12 @@ func TestLocalLoginSessionAndPrincipalPropagation(t *testing.T) {
 	check(t, err)
 	az, err := rbac.New(testPermissions{})
 	check(t, err)
-	rt := &security.Runtime{Service: svc, Local: passwords, Browser: browser, Authentication: adapter, Authorizer: az}
+	rt := &security.Runtime{Runtime: authpg.Runtime{Service: svc, Local: passwords, Browser: browser, Authentication: adapter, Authorizer: az}}
 	r, err := router.New("stdlib", stdlib.Options{})
 	check(t, err)
 	check(t, r.Use(adapter.Middleware))
 	check(t, r.SetGuard(adapter))
-	check(t, approuter.Auth(r, &appcontroller.AuthController{Security: rt}))
+	check(t, security.RegisterRoutes(r, &security.AuthController{Security: rt}))
 	check(t, r.AddSecureRoute("GET", "/schema", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p, ok := authentication.From(r)
 		if !ok || p.User().ID != "employee" {
@@ -204,7 +203,7 @@ func TestLogoutControllerAttemptsBothInvalidations(t *testing.T) {
 			check(t, err)
 			check(t, r.Use(adapter.Middleware))
 			check(t, r.SetGuard(adapter))
-			check(t, approuter.Auth(r, &appcontroller.AuthController{Security: &security.Runtime{Accounts: store, Browser: browser}}))
+			check(t, security.RegisterRoutes(r, &security.AuthController{Security: &security.Runtime{Runtime: authpg.Runtime{Accounts: store, Browser: browser}}}))
 			check(t, r.GET("/test-establish", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				check(t, browser.Establish(r.Context(), p))
 				w.WriteHeader(204)
@@ -282,7 +281,7 @@ func TestLogoutWithoutValidAuthenticationClearsLocalState(t *testing.T) {
 			check(t, r.Use(adapter.Middleware))
 			check(t, r.SetGuard(adapter))
 			// Accounts is deliberately nil: an invalid principal must never revoke one.
-			check(t, approuter.Auth(r, &appcontroller.AuthController{Security: &security.Runtime{Browser: browser}}))
+			check(t, security.RegisterRoutes(r, &security.AuthController{Security: &security.Runtime{Runtime: authpg.Runtime{Browser: browser}}}))
 			compiled, err := r.Finalize()
 			check(t, err)
 			h := browser.Middleware(compiled)

@@ -18,13 +18,14 @@ import (
 	"github.com/gomnium/gomnium/auth/local"
 	"github.com/gomnium/gomnium/auth/middleware/authentication"
 	authorization "github.com/gomnium/gomnium/auth/middleware/rbac"
+	authpg "github.com/gomnium/gomnium/auth/postgres"
 	"github.com/gomnium/gomnium/auth/rbac"
 	"github.com/gomnium/gomnium/auth/session"
 	accounts "github.com/gomnium/gomnium/auth/store/orm"
 	"github.com/gomnium/gomnium/router"
 	"github.com/gomnium/gomnium/router/stdlib"
+	security "github.com/gomnium/skeleton/internal/auth"
 	"github.com/gomnium/skeleton/models"
-	"github.com/gomnium/skeleton/security"
 	"github.com/google/uuid"
 )
 
@@ -84,10 +85,10 @@ func TestPhase2HTTPAcceptance(t *testing.T) {
 	check(t, err)
 	accountStore, err := accounts.New(accounts.Options{DB: db, Dialect: "postgres"})
 	check(t, err)
-	rt := &security.Runtime{Accounts: accountStore, Service: svc, Local: provider, Browser: browser, Authentication: adapter, Authorizer: authorizer, Authorization: az}
+	rt := &security.Runtime{Runtime: authpg.Runtime{Accounts: accountStore, Service: svc, Local: provider, Browser: browser, Authentication: adapter, Authorizer: authorizer, Authorization: az}}
 	r, err := router.New("stdlib", stdlib.Options{})
 	check(t, err)
-	root, err := os.OpenRoot("../public")
+	root, err := os.OpenRoot("../frontend/public")
 	check(t, err)
 	defer root.Close()
 	check(t, r.AddPublicFile("/", root, "index.html"))

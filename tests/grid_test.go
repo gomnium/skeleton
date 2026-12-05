@@ -47,6 +47,9 @@ func TestGridMetadataAndSecurity(t *testing.T) {
 		if f.ID == "birth_date" && !f.Nullable {
 			t.Fatal(f)
 		}
+		if f.ID == "email" && (f.Type != grid.String || f.Component != "email") {
+			t.Fatal(f)
+		}
 		if f.ID == "department" && (f.Relation.Kind != "belongsTo" || f.Relation.OptionsRoute != "employees.department_options") {
 			t.Fatal(f)
 		}

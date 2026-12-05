@@ -4,9 +4,6 @@ package tests
 
 import (
 	"errors"
-	navigation "github.com/gomnium/gomnium/application/navigation/postgres"
-	"github.com/gomnium/gomnium/locale"
-	"github.com/gomnium/skeleton/locales"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -15,13 +12,16 @@ import (
 	"testing"
 	"time"
 
+	navigation "github.com/gomnium/gomnium/application/navigation/postgres"
 	"github.com/gomnium/gomnium/auth"
 	"github.com/gomnium/gomnium/auth/apikey"
 	"github.com/gomnium/gomnium/auth/middleware/authentication"
 	"github.com/gomnium/gomnium/auth/rbac"
+	"github.com/gomnium/gomnium/locale"
 	"github.com/gomnium/gomnium/router"
 	"github.com/gomnium/gomnium/router/stdlib"
-	"github.com/gomnium/skeleton/security"
+	security "github.com/gomnium/skeleton/internal/auth"
+	"github.com/gomnium/skeleton/locales"
 	"github.com/google/uuid"
 )
 
@@ -42,7 +42,7 @@ func TestPostgresAPIKeys(t *testing.T) {
 		t.Setenv("GOMNIUM_DEMO_"+strings.ToUpper(role)+"_PASSWORD", passwords[role])
 		t.Setenv("GOMNIUM_DEMO_"+strings.ToUpper(role)+"_LOGIN", role)
 	}
-	check(t, rt.SeedDevelopment(ctx, db))
+	check(t, rt.SeedDevelopment(ctx))
 	admin, err := rt.Service.Authenticate(ctx, rt.Local, auth.Credentials{Identifier: "administrator", Password: passwords["administrator"]})
 	check(t, err)
 	employee, err := rt.Service.Authenticate(ctx, rt.Local, auth.Credentials{Identifier: "employee", Password: passwords["employee"]})
@@ -259,7 +259,7 @@ func TestUnnamedEndpointGrants(t *testing.T) {
 		t.Setenv("GOMNIUM_DEMO_"+strings.ToUpper(role)+"_PASSWORD", passwords[role])
 		t.Setenv("GOMNIUM_DEMO_"+strings.ToUpper(role)+"_LOGIN", role)
 	}
-	check(t, rt.SeedDevelopment(ctx, db))
+	check(t, rt.SeedDevelopment(ctx))
 	login := func(role string) auth.Principal {
 		p, e := rt.Service.Authenticate(ctx, rt.Local, auth.Credentials{Identifier: role, Password: passwords[role]})
 		check(t, e)

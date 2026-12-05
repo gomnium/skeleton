@@ -108,4 +108,4 @@ require (
 
 replace github.com/gomnium/gomnium => ../gomnium
 
-replace github.com/gomnium/plugin-administration => ./extensions/administration
+replace github.com/gomnium/plugin-administration => ./plugins/administration

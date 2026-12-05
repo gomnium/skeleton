@@ -1,4 +1,4 @@
-import type { GridSchema, GridPage, Placement } from '@gomnium/vue'
+import type { GridSchema, GridPage, GridPageResource, Placement, Session } from '@gomnium/vue'
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import { readFileSync } from 'node:fs'
@@ -11,6 +11,30 @@ async function mockDirectory(page: Page, admin: boolean, includeProjects = false
   data.rows = [row]
   data.pagination = { page: 1, pageSize: schema.grid.pageSize, totalPages: 1, totalRows: 1, hasNext: false, hasPrevious: false }
   const writes: [string, unknown][] = []
+  const gridPage = (id: string) => {
+    const item = { operation: 'record', keys: ['id'], keyTypes: ['integer'] }
+    const detail = id + '.details'
+    const resource: GridPageResource = {
+      base: '/api/' + id + '/grid', keyFormat: 'g1', viewSchemas: true, detail,
+      routes: { [detail]: { ...item, method: 'GET' } }
+    }
+    if (id === 'employees') Object.assign(resource.routes, {
+      'employees.create': { method: 'POST', operation: 'create' },
+      'employees.edit': { ...item, method: 'PATCH' },
+      'employees.delete': { ...item, method: 'DELETE' },
+      'employees.department_options': { method: 'POST', operation: 'department_options' },
+      'employees.project_options': { method: 'POST', operation: 'project_options' }
+    })
+    return { id, grid: id, title: id, component: id, permission: id + ':read', builtin: true, gridResource: resource }
+  }
+  const pages: NonNullable<Session['pages']> = { directory: [gridPage('employees')] }
+  if (includeProjects) {
+    pages.directory.push(gridPage('departments'))
+    pages.projects = [gridPage('projects')]
+  }
+  if (admin) pages.administration = ['dashboard','scheduler','uptime'].map(name => ({
+    id: 'settings.' + name, title: name, permission: 'settings:read'
+  }))
   let signedIn = false
   if (admin) {
     for (const f of schema.fields.filter(f => ['first_name', 'last_name', 'email', 'birth_date', 'status'].includes(f.id))) {
@@ -29,7 +53,7 @@ async function mockDirectory(page: Page, admin: boolean, includeProjects = false
     if (path === '/api/auth/login') { signedIn = true; return route.fulfill({ status: 204 }) }
     if (path === '/api/auth/logout') { signedIn = false; return route.fulfill({ status: 204 }) }
     if (!signedIn) return route.fulfill({ status: 401, json: { code: 'unauthenticated' } })
-    if (path === '/api/auth/me') return json({ user: { id: 'fixture' }, applications: ['directory', ...(includeProjects ? ['projects'] : []), ...(admin ? ['administration'] : [])].map(id => ({id, api: 1})), permissions: ['employees:read', ...(includeProjects ? ['departments:read', 'projects:read'] : []), ...(admin ? ['settings:read'] : [])] })
+    if (path === '/api/auth/me') return json({ user: { id: 'fixture' }, pages, applications: ['directory', ...(includeProjects ? ['projects'] : []), ...(admin ? ['administration'] : [])].map(id => ({id, api: 1})), permissions: ['employees:read', ...(includeProjects ? ['departments:read', 'projects:read'] : []), ...(admin ? ['settings:read'] : [])] })
     if (path === '/api/projects/grid/schema') return json({ ...schema, grid: { ...schema.grid, id: 'projects', title: 'Projects', titleKey: 'grids.projects.title', rowActionsPosition: 'left' } })
     if (path === '/api/projects/grid/query') return json({ ...data, gridId: 'projects' })
     if (path.endsWith('/schema') || path.includes('/schema/view/')) return json(schema)
@@ -108,7 +132,7 @@ test('login shows only explicitly published demo credentials', async ({ page }) 
   await page.route('**/api/auth/me', route => route.fulfill({ status: 401, json: {} }))
   await page.route('**/api/local-demo-logins', route => route.fulfill({ status: 404 }))
   let published = false
-  await page.route('**/assets/directory/preview-demo.json', route => published
+  await page.route('**/assets/app/preview-demo.json', route => published
     ? route.fulfill({ json: [
       { login: 'employee', password: 'fixture-demo-password' },
       { login: 'administrator', password: 'fixture-admin-password' },
@@ -170,12 +194,14 @@ test('admin creates, changes only a date, and confirms before deleting', async (
   await expect(editor.getByLabel('Birth date', { exact: true })).toBeVisible()
   await editor.getByLabel('First name').fill('New')
   await editor.getByLabel('Last name').fill('Person')
+  await expect(editor.getByLabel('Email *', { exact: true })).toHaveAttribute('type', 'email')
   await editor.getByLabel('Email *', { exact: true }).fill('new@example.test')
   await editor.getByRole('button', { name: 'Save' }).click()
   await expect(editor).toHaveCount(0)
   expect(writes[0]).toEqual(['POST', { first_name: 'New', last_name: 'Person', email: 'new@example.test', status: 'active' }])
   await page.getByRole('button', { name: 'Edit', exact: true }).click()
   await expect(editor.getByLabel('Last name *', { exact: true })).toHaveAttribute('aria-required', 'true')
+  await expect(editor.getByLabel('Email *', { exact: true })).toHaveAttribute('type', 'email')
   const birthDate = editor.getByRole('textbox', { name: 'Birth date', exact: true })
   await birthDate.fill('04/12/1998')
   await birthDate.press('Tab')
@@ -404,4 +430,22 @@ test('A monitoring-only role opens the dashboard and retains the most recent job
   await expect(page.getByText('database connection check failed', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Directory', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Employees', exact: true })).toBeVisible()
+})
+
+test('leaving a dirty full-page employee editor preserves the draft until discard', async ({page}) => {
+  const writes = await mockDirectory(page, true, true)
+  const nav = page.getByRole('navigation', {name:'Main navigation'})
+  await page.getByRole('button', {name:'Edit',exact:true}).click()
+  const editor = page.locator('.gm-grid-edit-page')
+  const originalURL = page.url()
+  await editor.getByLabel('First name').fill('Unsaved')
+  await nav.getByRole('listitem',{name:'Departments',exact:true}).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button',{name:'Keep editing'}).click()
+  await expect(editor.getByLabel('First name')).toHaveValue('Unsaved')
+  await expect(page).toHaveURL(originalURL)
+  await nav.getByRole('group',{name:'Applications'}).getByRole('button',{name:'Projects'}).click()
+  await dialog.getByRole('button',{name:/discard/i}).click()
+  await expect(page.getByRole('heading',{name:'Projects',exact:true})).toBeVisible()
+  expect(writes).toHaveLength(0)
 })

@@ -31,10 +31,10 @@ dist/
 .DS_Store
 
 /frontend/node_modules/
-/public/assets/directory/
+/frontend/dist/
 
 /frontend/test-results/
 /frontend/playwright-report/
-/public/assets/locales/.gomnium-locale.lock
+/frontend/public/assets/locales/.gomnium-locale.lock
 
-/public/assets/locales/live/
+/var/

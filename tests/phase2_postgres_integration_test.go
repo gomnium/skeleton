@@ -27,10 +27,11 @@ import (
 	"github.com/gomnium/gomnium/orm"
 	"github.com/gomnium/gomnium/router"
 	"github.com/gomnium/gomnium/router/stdlib"
+	security "github.com/gomnium/skeleton/internal/auth"
+	"github.com/gomnium/skeleton/internal/demo"
 	"github.com/gomnium/skeleton/migrations"
 	"github.com/gomnium/skeleton/models"
-	"github.com/gomnium/skeleton/security"
-	"github.com/gomnium/skeleton/services"
+	"github.com/gomnium/skeleton/modules/directory"
 	"github.com/google/uuid"
 )
 
@@ -62,10 +63,10 @@ func TestPhase2PostgresAuthRBACAndCRUD(t *testing.T) {
 		t.Setenv("GOMNIUM_DEMO_"+strings.ToUpper(role)+"_PASSWORD", passwords[role])
 		t.Setenv("GOMNIUM_DEMO_"+strings.ToUpper(role)+"_LOGIN", role)
 	}
-	check(t, rt.SeedDevelopment(ctx, db))
+	check(t, rt.SeedDevelopment(ctx))
 	_, beforeHash, err := rt.Accounts.Credential(ctx, "administrator")
 	check(t, err)
-	check(t, rt.SeedDevelopment(ctx, db))
+	check(t, rt.SeedDevelopment(ctx))
 	_, afterHash, err := rt.Accounts.Credential(ctx, "administrator")
 	check(t, err)
 	if beforeHash != afterHash {
@@ -85,8 +86,8 @@ func TestPhase2PostgresAuthRBACAndCRUD(t *testing.T) {
 	client, err := models.NewClient(db, "postgres")
 	check(t, err)
 	defer client.Close()
-	check(t, services.Seed(ctx, client))
-	check(t, services.Seed(ctx, client))
+	check(t, demo.Seed(ctx, client))
+	check(t, demo.Seed(ctx, client))
 	principals := map[string]auth.Principal{}
 	for _, role := range []string{"employee", "manager", "administrator"} {
 		p, e := rt.Service.Authenticate(ctx, rt.Local, auth.Credentials{Identifier: role, Password: passwords[role]})
@@ -348,7 +349,7 @@ func checkAdditiveSeedContract(t *testing.T, db *sql.DB, rt *security.Runtime, p
 	check(t, err)
 	check(t, rt.PolicyStore.RevokePermission(ctx, admin, employee.ID, read.ID))
 	for range 2 {
-		check(t, rt.SeedDevelopment(ctx, db))
+		check(t, rt.SeedDevelopment(ctx))
 	}
 	for _, p := range principals {
 		for _, key := range []string{"employees:read", "operator:read"} {
@@ -380,7 +381,7 @@ func checkConcurrentEmployeeConflict(t *testing.T, db *sql.DB, client *models.Cl
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
-	service, err := services.NewEmployeeService(client)
+	service, err := directory.NewEmployeeService(client)
 	check(t, err)
 	service.Grid, service.Authorizer = b.Employees, rt.Authorizer
 	before, err := client.QueryEmployee().Where(orm.Eq("ID", 1)).First(ctx)
@@ -393,7 +394,7 @@ func checkConcurrentEmployeeConflict(t *testing.T, db *sql.DB, client *models.Cl
 	done := make(chan error, 1)
 	losingName, losingEmail := "Losing mutation", "must-rollback@example.test"
 	go func() {
-		_, err := service.Save(ctx, admin, 1, services.EmployeeInput{LastName: &losingName, Email: &losingEmail})
+		_, err := service.Save(ctx, admin, 1, directory.EmployeeInput{LastName: &losingName, Email: &losingEmail})
 		done <- err
 	}()
 	// Wait until Save has read its serializable snapshot and is blocked on the

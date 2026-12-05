@@ -14,7 +14,7 @@ import (
 	"github.com/gomnium/gomnium/grid"
 	"github.com/gomnium/gomnium/orm"
 	"github.com/gomnium/skeleton/models"
-	"github.com/gomnium/skeleton/services"
+	"github.com/gomnium/skeleton/modules/directory"
 )
 
 func requestAs(b backend, role, method, path, body string) *httptest.ResponseRecorder {
@@ -239,10 +239,10 @@ func TestEmployeeCreateDeleteAndRollback(t *testing.T) {
 }
 func TestServiceCannotBypassFieldGrants(t *testing.T) {
 	b, _ := mockBackend(t)
-	a, err := services.NewEmployeeService(b.Client)
+	a, err := directory.NewEmployeeService(b.Client)
 	check(t, err)
 	p := testPrincipal(t, "administrator")
-	if _, err = a.Save(context.Background(), p, 1, services.EmployeeInput{}); err == nil {
+	if _, err = a.Save(context.Background(), p, 1, directory.EmployeeInput{}); err == nil {
 		t.Fatal("missing policy allowed mutation")
 	}
 }

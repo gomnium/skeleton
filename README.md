@@ -1,17 +1,25 @@
-# Gomnium Skeleton — Phase 2
+# Gomnium Skeleton
 
 [![Go coverage](https://raw.githubusercontent.com/gomnium/Skeleton/coverage-badge/go-coverage.svg)](https://github.com/gomnium/Skeleton/actions/workflows/ci.yml)
 
 A reference application consuming Gomnium's **public** Auth, RBAC, Controller,
 Grid, ORM/Ent, Database, Router, Migration and Server APIs. One Go server serves the Vue 3 and Vuetify 4 TypeScript directory app and PostgreSQL APIs.
-Directory, Projects and Settings each contribute an application to the left rail.
-The Go configuration selects and orders the installed plugins. See [Application plugins](docs/public/plugins.md) for the architecture, a Settings-only configuration and instructions for adding another application.
+Directory, Projects and Administration each contribute an application to the left rail.
+The Go configuration selects and orders the installed plugins. See [Application plugins](docs/public/plugins.md) for the architecture, an Administration-only configuration and instructions for adding another application.
 
 The [documentation homepage](docs/public/index.md) introduces the starter, its guides and the application architecture.
 
+## Where to start
+
+- Start with `modules/projects/` for a standard grid or `modules/directory/` for employee writes, relations and row actions. Each module owns its routes, controllers, services and grid definitions.
+- Register modules and external plugins in `modules.go` and `frontend/modules.ts`. Enable their IDs in the existing `plugins` list in `config/config.json`. Installed plugin repositories live under `plugins/`.
+- All three business grids use the shared schema-driven Vue page. Employees customize status and delete wording in `frontend/modules/directory/EmployeeGrid.vue`. Standalone route components live under `frontend/pages/`.
+- Keep the shared ORM graph in `models/`, database changes in `migrations/` and source translations in `locales/`. Edit static inputs in `frontend/public/`. Vite builds the complete site into `frontend/dist/`, which Go serves. Live translations stay in `var/locales/` across rebuilds.
+- Run `./Start-Gomnium.command --dev --workspace` to use local checkouts without updating the submodule. The launcher delegates to `dev/start.sh`. Air reads the root `.air.toml`. Compose uses `docker/Dockerfile` with the repository root as its build context.
+
 ## Run with Docker
 
-From a fresh clone, run `docker compose up --build -d --wait app` and open http://127.0.0.1:8080. Docker builds the Go server and Vue frontend, starts PostgreSQL and applies migrations. The [Compose guide](docs/public/development/build-and-deploy.md) covers demo logins, persistent data and deploying a tagged checkout from private GitLab.
+Use matching published revisions for Docker. Start PostgreSQL, run the migration job and initialize access before serving. Follow the [Compose demo](docs/public/handbook/operations.md#start-a-fresh-compose-demo) for a development seed. Production uses the separate one-time `bootstrap` command.
 
 ## Run on macOS
 
@@ -29,11 +37,11 @@ On the first run, Homebrew installs Go, Node 22 and PostgreSQL 18. The launcher 
 
 Sign in as `administrator` to try all employee actions. The local sign-in page displays the generated passwords for the `administrator` and `employee` accounts. The `employee` and `manager` accounts have their own password files alongside it in `~/Library/Application Support/Gomnium Skeleton/local-dev/`. Your demo data and passwords survive restarts. Press Ctrl+C in the launcher window to stop the app and its database. To use a different HTTP port, run `GOMNIUM_MAC_PORT=8081 ./Start-Gomnium.command`.
 
-Choose an application from the left icon rail. The adjacent menu lists the pages available to your account. In **Settings**, open **Dashboard** for database, cache and scheduler metrics, or **Scheduler** for job details. In **Directory → Employees**, click **Quick filter** and try a last name, a birth date range, a status, or multiple skills. Click column headings to sort by several fields.
+Choose an application from the left icon rail. The adjacent menu lists the pages available to your account. In **Administration**, open **Dashboard** for database, cache and scheduler metrics, or **Scheduler** for job details. In **Directory → Employees**, click **Quick filter** and try a last name, a birth date range, a status, or multiple skills. Click column headings to sort by several fields.
 
 The globe switches languages and remembers the choice in this browser. English and German are included. Open the account icon for Profile and Sign out. Employees uses the default right-hand action column. Projects configures the left side in its Go grid definition.
 
-The Mac launcher publishes the backend dictionaries during `make frontend`. To add a language, add `locales/<BCP-47-tag>.json` with its display name and messages, increment `revision` in `locales/publication.json`, and run `make locale-publish` from the skeleton root. Commit the generated manifest and hashed catalogs under `public/assets/locales/` alongside the source changes. The browser reads the manifest to discover available languages. Missing messages use Gomnium's published fallback. The build takes its initial UI copy from the same default catalog. Vuetify loads its matching component language pack on demand. Only put public UI text in these files.
+The Mac launcher publishes the backend dictionaries during `make frontend`. To add a language, add `locales/<BCP-47-tag>.json` with its display name and messages, increment `revision` in `locales/publication.json`, and run `make locale-publish` from the skeleton root. Commit the generated manifest and hashed catalogs under `frontend/public/assets/locales/` alongside the source changes. The browser reads the manifest to discover available languages. Missing messages use Gomnium's published fallback. The build takes its initial UI copy from the same default catalog. Vuetify loads its matching component language pack on demand. Only put public UI text in these files.
 
 
 ## Build the web application
@@ -46,7 +54,7 @@ make frontend
 ```
 
 This builds the library and its declarations, checks the application's Vue templates and TypeScript,
-and writes the browser bundle into `public/assets/directory/`. The Go server serves it at
+and writes the shared browser bundle into `frontend/dist/assets/app/`. The entry point and stylesheet are `main.js` and `style.css`. Hashed JavaScript files go in `chunks/`. The Go server serves the app at
 `http://127.0.0.1:8080/` with the standard development origin. Run this target again after
 updating either frontend. It refreshes the local library package from the sibling checkout.
 
@@ -60,16 +68,11 @@ npx playwright install chromium
 npm run test:browser
 ```
 
-Phase 2 hardening is implemented. Verification statements below describe the
-2026-11-02 baseline, not a fresh certification of this cleaned source export.
-Rerun all checks against the matching sibling framework before adoption; actual
-browser verification remains outstanding.
-See [verification record](docs/internal/reviews/verification-2026-11-02.md) for dated evidence and
-[framework issue register](docs/internal/reviews/framework-issues.md) for F1/F2/F3 and remaining limits.
+For PostgreSQL integration on a Mac, run `bash dev/verify-local.sh` with Homebrew PostgreSQL 18 available. It creates and removes an isolated cluster. The [handbook](docs/public/handbook/index.md) describes each screen, permission and API operation.
 
 ## Initialize an isolated development database
 
-Requirements: Go 1.27.0 or later, PostgreSQL 18, the sibling `/srv/gomnium` checkout (the
+Requirements: Go 1.27.0 or later, PostgreSQL 18, the sibling `../gomnium` checkout (the
 `go.mod` replacement points there), and an existing empty development database.
 Use your own PostgreSQL account and URL; the application never creates a database.
 
@@ -134,9 +137,7 @@ and `Inspect`; revoke at each granting ancestor/other assigned role and verify
 effective access afterwards. Removing a permission definition is unnecessary.
 Do not remove the last management grant; there is no implicit recovery bypass.
 A subsequent seed re-adds any grants still present in the declared matrix.
-For inventory lookup only, seed uses RBAC's public generated ORM graph because
-its management API has no general role/permission lookup. Runtime does not expose
-that graph or provide a policy administration endpoint.
+The seed uses the guarded RBAC catalog and preserves existing grants. See [Roles and permissions](docs/public/handbook/roles.md) for inherited access and upgrades.
 
 Business fixtures run in one serializable Ent transaction: 8 departments, 100
 employees, 20 projects and two project assignments per employee. Names, emails,
@@ -162,16 +163,16 @@ supply authority. Test identity headers occur **only in test doubles**.
 | Manager, inherits Employee | Read | Granted | Denied | Denied | List/details |
 | Administrator, inherits Manager | Read | Inherited | Explicitly granted | Explicitly granted | Create/read/update/delete |
 
-The fixed policy in [security/policy.go](security/policy.go) uses these exact keys:
+The fixed policy in [internal/auth/policy.go](internal/auth/policy.go) uses these exact keys:
 
 - Resource operations: `employees:read/create/update/delete`,
   `departments:read`, `projects:read` (each suffix is a separate key).
 - Fixed public field inventories: `employees.data:read/create/update`,
-  `departments.data:read`, `projects.data:read`. New fields remain denied.
+  `projects.data:read`. Departments use `departments:read` for both the resource and its listed fields. New fields remain denied.
 - Salary: independent `employees.salary:read/create/update/filter/sort` grants.
 - Project assignment writes: `employees.projects:create/update`; these authorize
   explicit Ent edge operations, separately from relation-option reads.
-- `policy:manage` is granted only through operator bootstrap to Administrator.
+- Development assigns `policy:manage` to Administrator. Production bootstrap provisions a separate operator.
   Roles have no intrinsic power; runtime Controllers/Services compare no role names.
 
 No role has export grants. No export endpoint exists. Salary is a scalar and has
@@ -214,10 +215,7 @@ permission revocation occurs; later requests revalidate.
 Local limits expensive Argon2 work to two concurrent operations per provider.
 Before Internet deployment, configure ingress rate/admission controls and TLS,
 least-privilege database credentials and an explicit bootstrap process for real
-accounts. Production credentials are never seeded. Account recovery, password
-change UI, invitations and an RBAC administration UI are outside this example.
-Expired SCS rows and authentication receipts need an explicit operator cleanup job;
-expiry already denies them. No background cleanup/scheduler job is installed.
+accounts. Production credentials are never seeded. Administration supplies guarded user and role editors. When the scheduler is enabled, the host registers session expiry, inactivity and API usage maintenance even if Administration is disabled.
 
 ## Protected fields and CRUD
 
@@ -317,14 +315,10 @@ missing assets or unsafe requests. `/health` and `/private` remain excluded.
 
 ## Migrations, generation and verification
 
-`go run . migrate` explicitly applies the Skeleton, Auth, SCS and RBAC histories,
-in that order. Each framework history has its own checksum and revision ledger.
-No schema changes, seed or bootstrap occur in normal startup. Both serve/seed
-check `Runner.CheckReady` against the entire immutable history; there is no
-hardcoded migration version. Startup refuses pending, partial or altered history.
-Use DDL credentials for migrate and limited DML credentials for runtime.
+Run `go run . migrate` with DDL privileges. Skeleton, authentication, preferences, translations, navigation and field requirements have separate histories. Administration adds histories when enabled. Serving verifies the complete required histories without seeding or bootstrapping. Use limited DML credentials at runtime.
 
-The application history remains `migrations/00001_initial.sql` and `atlas.sum`.
+On an upgrade, migration 00004 checks old department grants. [Resolve partial roles](docs/public/handbook/roles.md) before retrying. Existing plaintext probe or provider secrets require [explicit encryption](docs/public/handbook/uptime.md) and a persistent server key.
+
 Changing Salary's exposure affects generated metadata/serialization, not SQL;
 no historical migration or framework history was rewritten. Further schema changes
 require reviewed forward Atlas migrations. `migrations/generate.go` checks the
@@ -381,22 +375,3 @@ checks reload/process behavior and public hosting; it is not a persistence test.
   [Controller](https://github.com/gomnium/gomnium/blob/main/controller/README.md), [ORM](https://github.com/gomnium/gomnium/blob/main/orm/README.md).
 - [Router](https://github.com/gomnium/gomnium/blob/main/router/README.md), [Database migrations](https://github.com/gomnium/gomnium/blob/main/database/README.md#atlas-versioned-migrations),
   [Server](https://github.com/gomnium/gomnium/blob/main/server/README.md).
-
-No Gomnium source/public API changed in Phase 2. Existing module documentation
-already describes the consumed contracts; the sibling checkout is read-only here.
-F1/F2/F3 are all adopted and regression-tested in Skeleton. The user-supplied
-prior PostgreSQL race run passed (tests 44.567s). The changed
-baseline still needs its updated tagged suite executed by trusted dev/CI; the
-current local validation did not execute PostgreSQL. HTTP acceptance over real
-sockets passes with test storage; real browser verification remains outstanding.
-See [verification record](docs/internal/reviews/verification-2026-11-02.md) for dated results and exact limits. Phase 3
-should first close those gates, then add tenant/record scopes, explicit operational cleanup/auditing, and purposeful
-Locale/Cache/Mailer/Scheduler integration. A future UI generator remains separate.
-
-Original code is [MIT](LICENSE). Dependencies retain upstream licenses; inherited
-exceptions remain HashiCorp HCL v2 (MPL-2.0) and go-textseg/v15 (Unicode-DFS-2016).
-Air is a separate GPL-3.0 development executable, never a production Go import.
-
-## Local verification and GitHub Actions
-
-Run `make verify`, `make coverage` and `make integration` with the sibling framework checkout. Integration tests require Docker and start disposable PostgreSQL instances. GitHub Actions also builds and tests the Vue interface and smoke-tests the packaged application. See [CI and deployment](docs/public/development/build-and-deploy.md) for the workflow, artifacts and private deployment instructions.

@@ -1,20 +1,16 @@
-import { createApp, watch } from 'vue'
+import { createApp } from 'vue'
 import { createVuetify } from 'vuetify'
 import { aliases, mdi } from 'vuetify/iconsets/mdi-svg'
 import 'vuetify/styles'
 // In development the Vue plugin loads each component's styles from its source.
 if (import.meta.env.PROD) void import('@gomnium/vue/style.css')
 import type { en } from 'vuetify/locale'
-import { createGomniumLocale, createGomniumNotifications, createGomniumPreferences, matchLanguage } from '@gomnium/vue'
-import { createTranslator, loadPublication } from '../../gomnium/locale/client/locale.mjs'
+import { createGomniumLocale, createGomniumNotifications, createGomniumPreferences, preferLivePublication, watchLanguagePacks } from '@gomnium/vue'
+import { createTranslator, loadPublication } from '@gomnium/locale-client'
 import App from './App.vue'
 
 declare const __GOMNIUM_DEFAULT_CATALOG__: Parameters<typeof createTranslator>[0]
-const locale = createGomniumLocale(async (base, selection, options) => {
-  const live=new URL('live/',base)
-  const response=await fetch(new URL('manifest.json',live),{method:'HEAD',signal:options.signal,cache:'no-store'})
-  return loadPublication(response.ok && response.headers.get('content-type')?.includes('json') ? live : base,selection,options)
-}, new URL('/assets/locales/', location.href),
+const locale = createGomniumLocale(preferLivePublication(loadPublication), new URL('/assets/locales/', location.href),
   'gomnium-skeleton.language', createTranslator(__GOMNIUM_DEFAULT_CATALOG__))
 
 // Keep component-library messages separate from the application messages published by Go.
@@ -24,7 +20,6 @@ const packs = import.meta.glob<typeof en>([
 ], { import: 'default' })
 const loadPack = new Map(Object.entries(packs).map(([path, load]) =>
   [path.split('/').at(-1)!.slice(0, -3), load]))
-const tags = [...loadPack.keys()]
 
 const vuetify = createVuetify({
   icons: { defaultSet: 'mdi', aliases, sets: { mdi } },
@@ -36,21 +31,7 @@ const vuetify = createVuetify({
   } } },
   defaults: { VBtn: { rounded: 'lg' }, VTextField: { variant: 'outlined' }, VSelect: { variant: 'outlined' } }
 })
-watch(locale.language, async (language, _, onCleanup) => {
-  const tag = matchLanguage(tags, [language ?? __GOMNIUM_DEFAULT_CATALOG__.language], 'en')
-  let active = true
-  onCleanup(() => { active = false })
-  if (!vuetify.locale.messages.value[tag]) {
-    try {
-      const pack = await loadPack.get(tag)?.()
-      if (pack) vuetify.locale.messages.value[tag] = pack
-    } catch {
-      // Vuetify supplies its own default messages when an optional pack is offline.
-      return
-    }
-  }
-  if (active) vuetify.locale.current.value = tag
-}, { immediate: true })
+watchLanguagePacks(locale.language, vuetify.locale, loadPack, __GOMNIUM_DEFAULT_CATALOG__.language)
 if (import.meta.env.VITE_GOMNIUM_LOCAL_DEMO === '1' && location.hostname === 'localhost') {
   const localURL = new URL(location.href)
   localURL.hostname = '127.0.0.1'
